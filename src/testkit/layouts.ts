@@ -22,3 +22,20 @@ export const ONE_WORD: RingLayout = {
 export const BAND: RingAnchor = { outer: 1.25, clear: 0.3 };
 
 export const hexDigits = (d: number[]): string => d.map((v) => v.toString(16)).join('');
+
+/** Four rings, 128 slots, one RS(16,6) word of bytes: 48 bits, fixing up to 5 bad bytes. */
+export const BYTES: RingLayout = {
+  rings: [
+    { r: 0.4, n: 23 },
+    { r: 0.54, n: 29 },
+    { r: 0.68, n: 35 },
+    { r: 0.82, n: 41 },
+  ],
+  big: 0.045,
+  small: 0.02,
+  words: 1,
+  k: 6,
+  n: 16,
+  symbol: 8,
+  mask: maskOf(128, 3100),
+};
