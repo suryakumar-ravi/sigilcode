@@ -54,3 +54,4 @@ export {
 } from './design.js';
 export { circlePath, ellipsePath, toSvg } from './svg.js';
 export { drawCanvas, type CanvasDrawOptions, type CanvasLike } from './canvas.js';
+export { flattenPath, type Polygon } from './path.js';
