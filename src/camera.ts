@@ -36,6 +36,7 @@ export const STILL: Shot = { size: 0.8, tilt: 0, turn: 0, spin: 0, blur: 0, ligh
 /** An everyday phone picture: a little blur, uneven light, softer contrast and some grain. */
 export const EVERYDAY: Shot = { ...STILL, turn: 0.4, blur: 1, light: 0.2, contrast: 0.8, noise: 6 };
 
+/** The frame `shoot` takes, and its grain's seed. */
 export interface ShootOptions {
   /** The frame's pixels across (and down); 400 unless given. */
   size?: number;

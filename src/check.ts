@@ -12,6 +12,7 @@ import { rasterize } from './raster.js';
 /** What can go wrong with a picture, each swept from mild to harsh. */
 export type Fault = 'tilt' | 'blur' | 'size' | 'light' | 'contrast' | 'noise' | 'glare' | 'dim';
 
+/** Every fault `check` tries, in the order its report lists them. */
 export const FAULTS: readonly Fault[] = ['tilt', 'blur', 'size', 'light', 'contrast', 'noise', 'glare', 'dim'];
 
 /** Names of the default levels, mildest first. */
@@ -38,6 +39,7 @@ export const FAULT_LEVELS: Readonly<Record<Fault, readonly number[]>> = {
 /** The band's width across the frame in the baseline shot. */
 export const BASE_SIZE = 0.7;
 
+/** What `check` tries, and how many shots it takes. */
 export interface CheckOptions<T> {
   /** Values to draw; random ones (`samples` of them) unless given. */
   values?: T[];
@@ -81,6 +83,7 @@ export interface CheckRow {
   ms: number;
 }
 
+/** A check's results: plain JSON, ready to store or compare. */
 export interface CheckReport {
   /** Data bits the design carries. */
   bits: number;

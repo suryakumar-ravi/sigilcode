@@ -18,6 +18,7 @@ export interface CanvasLike {
   clip(...args: unknown[]): void;
 }
 
+/** Where and how big `drawCanvas` draws a code. */
 export interface CanvasDrawOptions {
   /** Pixels across; the drawing fills a square this size. */
   size: number;

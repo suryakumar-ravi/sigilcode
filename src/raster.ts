@@ -8,6 +8,7 @@ import { flattenPath } from './path.js';
 import type { Pixels } from './scan.js';
 import { squarePath } from './svg.js';
 
+/** How `rasterize` draws a code as pixels. */
 export interface RasterOptions {
   /** Pixels across (and down); 400 unless given. */
   size?: number;

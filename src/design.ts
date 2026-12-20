@@ -79,6 +79,7 @@ export interface PathShape extends ShapeBase {
   bit?: 0 | 1;
 }
 
+/** One of the plain shapes a `Drawing` is made of. */
 export type Shape = RectShape | CircleShape | AnnulusShape | SquareShape | PathShape;
 
 /** A drawn code: shapes in units of the band's inner radius, centred on 0,0, within ±extent. */
@@ -160,8 +161,9 @@ export function luma(hex: string): number {
   return 0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2];
 }
 
-/** Ink at most this share of the paper's brightness; a tone code's light dots at least LIGHT_MIN of it. */
+/** Ink at most this share of the paper's brightness. */
 export const INK_MAX = 0.55;
+/** A tone code's light dots at least this share of the paper's brightness. */
 export const LIGHT_MIN = 0.75;
 
 function colours(art: Art): { paper: string; ink: string; light: string | null } {

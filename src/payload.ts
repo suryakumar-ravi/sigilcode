@@ -19,6 +19,7 @@ export interface Payload<T> {
 /** CRC check sizes, in bits. */
 export type CheckBits = 0 | 4 | 8 | 12 | 16 | 24 | 32;
 
+/** How a payload frames its value: the CRC it keeps in the last data bits. */
 export interface PayloadOptions {
   /** Bits kept for a CRC of the value; none unless given. */
   check?: CheckBits;

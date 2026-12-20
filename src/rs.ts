@@ -35,6 +35,7 @@ export const RS_N = 15;
 /** Bits in one digit: 4 (GF(16), the default) or 8 (GF(256), bytes). */
 export type SymbolBits = 4 | 8;
 
+/** An RS(n, k) code: k data digits in a word of n, each digit `symbol` bits. */
 export interface ReedSolomon {
   /** Bits in each digit. */
   readonly symbol: SymbolBits;

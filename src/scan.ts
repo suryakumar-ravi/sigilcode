@@ -20,6 +20,7 @@ export interface Pixels {
   data: ArrayLike<number>;
 }
 
+/** How hard `scanRing` and `scanDesign` look. */
 export interface RingScanOptions {
   /** Bad digits each word may fix; 3 unless given. */
   maxErr?: number;
