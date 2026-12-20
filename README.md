@@ -337,10 +337,35 @@ The camera is a model. It was tuned until its pictures read about as well as rea
 - **Scanning runs in plain JavaScript.** A camera frame with `quick: true` takes tens of milliseconds. A full search of a photo that holds no readable code can take a few hundred.
 - **Two anchor shapes:** round and rounded square. The dots sit on rings inside either.
 
+## API at a glance
+
+| Area | Exports |
+|---|---|
+| Designs | `render`, `scanDesign`, `Design`, `Art`, `ArtContext`, `DotSpec`, `plainArt`, `Drawing`, `Shape` (`RectShape`, `CircleShape`, `AnnulusShape`, `SquareShape`, `PathShape`), `ShapeRole`, `Clip`, `BAND_GAP`, `luma`, `INK_MAX`, `LIGHT_MIN` |
+| Anchors | `Anchor`, `RingAnchor`, `SquareAnchor`, `squareOutlines`, `squareReach`, `RoundedSquare`, `SQUARE_CORNER`, `SQUARE_CORNER_MAX` |
+| Layouts | `RingLayout`, `BitStyle`, `BIT_THRESHOLD`, `ringSlots`, `slotCount`, `dataDigits`, `dataBits`, `layoutCode`, `layBits`, `layRead`, `LayReadOptions`, `SPARE_CHECK_BITS`, `hash01`, `digitsOf`, `numberOf` |
+| Payloads | `numberPayload`, `bigintPayload`, `bytesPayload`, `textPayload`, `BASE32`, `Payload`, `PayloadOptions`, `CheckBits`, `crcBits`, `digitsToBits`, `bitsToDigits`, `bytesToDigits`, `digitsToBytes` |
+| Error correction | `reedSolomon`, `ReedSolomon`, `RS_N`, `SymbolBits` |
+| Reading | `scanRing`, `RingScan`, `RingScanOptions`, `Pixels` |
+| Drawing | `toSvg`, `circlePath`, `ellipsePath`, `squarePath`, `drawCanvas`, `CanvasLike`, `CanvasDrawOptions`, `rasterize`, `RasterOptions`, `flattenPath`, `Polygon` |
+| Camera and checks | `shoot`, `Shot`, `ShootOptions`, `EVERYDAY`, `STILL`, `seeded`, `check`, `formatCheck`, `CheckOptions`, `CheckReport`, `CheckRow`, `Fault`, `FAULTS`, `FAULT_LEVELS`, `LEVEL_NAMES`, `BASE_SIZE` |
+
+Every export has a doc comment, so your editor shows what each one does.
+
+## Stability
+
+From 1.0, sigilcode follows semantic versioning, and the code itself is the strictest part of it:
+
+- **A code made with any 1.x reads with every later 1.x.** The bits a layout and payload give a value, where the band, the clear middle and the slots are drawn, and how a scan reads a code are pinned by tests. Codes made with 0.1 to 0.4 keep encoding, drawing and reading the same way too. A later version may read more of the shots an earlier one missed, but never reads a code as a different value.
+- **The API follows semver.** Names, options and the shapes of results change only in a new major version. New options, shapes and anchors can come in minor versions.
+- **May change in a minor version:** `check`'s camera model and its default levels, as they are tuned against real phones, so a report's numbers can shift; scan times; and how SVG text is formatted (what it draws stays the same).
+- **Misuse fails loudly.** A malformed picture, a size below one pixel, an anchor that can't be drawn, or data digits that don't fit the layout throw a `RangeError` that says what is wrong. A well-formed picture never throws, whatever is in it: it just doesn't read.
+
+It is plain ES modules with no dependencies. It runs in Node 18 and later, current browsers, React Native and web workers, and bundlers find it through the package's export map.
+
 ## Roadmap
 
 - More anchor shapes.
-- A web playground for designing codes.
 
 ## License
 
