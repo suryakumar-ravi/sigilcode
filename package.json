@@ -1,7 +1,7 @@
 {
   "name": "sigilcode",
-  "version": "0.2.0",
-  "description": "Scannable codes you design: Reed-Solomon with erasures, ring layouts, payloads, pluggable art and a camera-tested scanner in plain TypeScript, with no dependencies.",
+  "version": "0.3.0",
+  "description": "Scannable codes you design: Reed-Solomon with erasures, ring layouts, payloads, pluggable art, a camera-tested scanner and a simulated camera that checks designs before you print them, in plain TypeScript with no dependencies.",
   "keywords": [
     "barcode",
     "scannable-code",
