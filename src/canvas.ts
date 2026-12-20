@@ -49,11 +49,23 @@ export function drawCanvas(ctx: CanvasLike, drawing: Drawing, opt: CanvasDrawOpt
   ctx.restore();
 }
 
+/** A rounded square round cx,cy as a closed subpath: four corner arcs, which the canvas joins with straight sides. */
+function squareTo(ctx: CanvasLike, cx: number, cy: number, h: number, c: number): void {
+  const a = h - c;
+  ctx.moveTo(cx + h, cy);
+  ctx.arc(cx + a, cy + a, c, 0, TAU / 4);
+  ctx.arc(cx - a, cy + a, c, TAU / 4, TAU / 2);
+  ctx.arc(cx - a, cy - a, c, TAU / 2, (3 * TAU) / 4);
+  ctx.arc(cx + a, cy - a, c, (3 * TAU) / 4, TAU);
+}
+
 function clipTo(ctx: CanvasLike, c: Clip, e: number): void {
   ctx.beginPath();
   if (!c.inside) ctx.rect(-2 * e, -2 * e, 4 * e, 4 * e);
-  ctx.moveTo((c.x ?? 0) + c.r, c.y ?? 0);
-  ctx.arc(c.x ?? 0, c.y ?? 0, c.r, 0, TAU);
+  if (c.corner == null) {
+    ctx.moveTo((c.x ?? 0) + c.r, c.y ?? 0);
+    ctx.arc(c.x ?? 0, c.y ?? 0, c.r, 0, TAU);
+  } else squareTo(ctx, c.x ?? 0, c.y ?? 0, c.r, c.corner);
   ctx.clip('evenodd');
 }
 
@@ -75,6 +87,12 @@ function fillShape(ctx: CanvasLike, s: Shape, makePath: ((d: string) => unknown)
       ctx.arc(0, 0, s.r1, 0, TAU);
       ctx.moveTo(s.r0, 0);
       ctx.arc(0, 0, s.r0, 0, TAU);
+      ctx.fill('evenodd');
+      return;
+    case 'square':
+      ctx.beginPath();
+      squareTo(ctx, 0, 0, s.h, s.c);
+      if (s.hole) squareTo(ctx, 0, 0, s.hole.h, s.hole.c);
       ctx.fill('evenodd');
       return;
     case 'path':

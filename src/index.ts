@@ -6,7 +6,8 @@
 // - rs: Reed-Solomon RS(n, k) over GF(16) or GF(256), fixing errors and erasures.
 // - layout: rings of slots, interleaved words of 4- or 8-bit digits, mask; a slot's bit by size (big 1, small 0) or tone (dark 1, light 0).
 // - payload: numbers, bytes and text as data digits, with an optional CRC; each gives the scanner its accept.
-// - scan: finds the anchor (a dark band round a light middle), fits it at a slant, reads the slots.
+// - anchor: the band the code is found by, round or a rounded square, round a light middle.
+// - scan: finds the anchor, fits it at a slant, reads the slots.
 // - design: layout + anchor + art + payload; render(design, value) gives plain shapes.
 // - svg, canvas: draw those shapes as an SVG document or onto a 2D canvas.
 // - raster: draw them as pixels with no canvas, every SVG path command included.
@@ -33,7 +34,8 @@ export {
   type Payload,
   type PayloadOptions,
 } from './payload.js';
-export { scanRing, type Pixels, type RingAnchor, type RingScan, type RingScanOptions } from './scan.js';
+export { SQUARE_CORNER, SQUARE_CORNER_MAX, squareOutlines, squareReach, type Anchor, type RingAnchor, type RoundedSquare, type SquareAnchor } from './anchor.js';
+export { scanRing, type Pixels, type RingScan, type RingScanOptions } from './scan.js';
 export {
   BAND_GAP,
   INK_MAX,
@@ -54,8 +56,9 @@ export {
   type RectShape,
   type Shape,
   type ShapeRole,
+  type SquareShape,
 } from './design.js';
-export { circlePath, ellipsePath, toSvg } from './svg.js';
+export { circlePath, ellipsePath, squarePath, toSvg } from './svg.js';
 export { drawCanvas, type CanvasDrawOptions, type CanvasLike } from './canvas.js';
 export { flattenPath, type Polygon } from './path.js';
 export { rasterize, type RasterOptions } from './raster.js';

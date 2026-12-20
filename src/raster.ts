@@ -6,6 +6,7 @@
 import type { Clip, Drawing, Shape } from './design.js';
 import { flattenPath } from './path.js';
 import type { Pixels } from './scan.js';
+import { squarePath } from './svg.js';
 
 export interface RasterOptions {
   /** Pixels across (and down); 400 unless given. */
@@ -87,6 +88,19 @@ const subtract = (a: Span[], b: Span[]): Span[] => {
   return out;
 };
 
+/** Polygons filled non-zero, in drawing units mapped to pixels by px: how they cover each row, and from where to where. */
+function polygonCover(polys: [number, number][][], px: (x: number, y: number) => [number, number]): { cover: Cover; y0: number; y1: number } {
+  const edges: Edge[] = [];
+  for (const poly of polys)
+    for (let i = 0; i < poly.length; i++) {
+      const [ax, ay] = px(...poly[i]);
+      const [bx, by] = px(...poly[(i + 1) % poly.length]);
+      if (ay === by) continue;
+      edges.push(ay < by ? { x0: ax, y0: ay, x1: bx, y1: by, dir: 1 } : { x0: bx, y0: by, x1: ax, y1: ay, dir: -1 });
+    }
+  return { cover: (y) => fillSpans(edges, y), y0: Math.min(...edges.map((g) => g.y0)), y1: Math.max(...edges.map((g) => g.y1)) };
+}
+
 /** Draws `drawing` as a square picture, its extent filling the frame. */
 export function rasterize(drawing: Drawing, opt: RasterOptions = {}): Pixels {
   const S = Math.round(opt.size ?? 400);
@@ -105,17 +119,10 @@ export function rasterize(drawing: Drawing, opt: RasterOptions = {}): Pixels {
     let y0: number;
     let y1: number;
     const polygon = (polys: [number, number][][]) => {
-      const edges: Edge[] = [];
-      for (const poly of polys)
-        for (let i = 0; i < poly.length; i++) {
-          const [ax, ay] = px(...poly[i]);
-          const [bx, by] = px(...poly[(i + 1) % poly.length]);
-          if (ay === by) continue;
-          edges.push(ay < by ? { x0: ax, y0: ay, x1: bx, y1: by, dir: 1 } : { x0: bx, y0: by, x1: ax, y1: ay, dir: -1 });
-        }
-      y0 = Math.min(...edges.map((g) => g.y0));
-      y1 = Math.max(...edges.map((g) => g.y1));
-      cover = (y) => fillSpans(edges, y);
+      const p = polygonCover(polys, px);
+      y0 = p.y0;
+      y1 = p.y1;
+      cover = p.cover;
     };
     switch (s.kind) {
       case 'rect':
@@ -138,6 +145,14 @@ export function rasterize(drawing: Drawing, opt: RasterOptions = {}): Pixels {
         cover = (y) => subtract(circleSpan(cx, cy, r1, y), circleSpan(cx, cy, r0, y));
         break;
       }
+      case 'square': {
+        const outer = polygonCover(flattenPath(squarePath(0, 0, s.h, s.c), tolerance), px);
+        const hole = s.hole ? polygonCover(flattenPath(squarePath(0, 0, s.hole.h, s.hole.c), tolerance), px) : null;
+        y0 = outer.y0;
+        y1 = outer.y1;
+        cover = hole ? (y) => subtract(outer.cover(y), hole.cover(y)) : outer.cover;
+        break;
+      }
       case 'path':
         polygon(flattenPath(s.d, tolerance));
         break;
@@ -145,14 +160,27 @@ export function rasterize(drawing: Drawing, opt: RasterOptions = {}): Pixels {
     if (!Number.isFinite(y0!) || y1! <= y0!) continue;
     if (s.clip) {
       const c: Clip = s.clip;
-      const [cx, cy] = px(c.x ?? 0, c.y ?? 0);
-      const r = c.r * k;
       const inner = cover!;
+      let clip: Cover;
+      let top: number;
+      let bottom: number;
+      if (c.corner == null) {
+        const [cx, cy] = px(c.x ?? 0, c.y ?? 0);
+        const r = c.r * k;
+        top = cy - r;
+        bottom = cy + r;
+        clip = (y) => circleSpan(cx, cy, r, y);
+      } else {
+        const p = polygonCover(flattenPath(squarePath(c.x ?? 0, c.y ?? 0, c.r, c.corner), tolerance), px);
+        top = p.y0;
+        bottom = p.y1;
+        clip = p.cover;
+      }
       if (c.inside) {
-        y0 = Math.max(y0!, cy - r);
-        y1 = Math.min(y1!, cy + r);
-        cover = (y) => intersect(inner(y), circleSpan(cx, cy, r, y));
-      } else cover = (y) => subtract(inner(y), circleSpan(cx, cy, r, y));
+        y0 = Math.max(y0!, top);
+        y1 = Math.min(y1!, bottom);
+        cover = (y) => intersect(inner(y), clip(y));
+      } else cover = (y) => subtract(inner(y), clip(y));
     }
     shapes.push({ cover: cover!, y0: y0!, y1: y1!, c: rgb((s as Shape).fill) });
   }

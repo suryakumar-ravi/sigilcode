@@ -1,4 +1,4 @@
-// SVG for drawing a ring code: path pieces (paths, not elements, so many
+// SVG for drawing a code: path pieces (paths, not elements, so many
 // like shapes can be merged into one path and drawn in one go) and a whole
 // rendered drawing as an SVG document.
 
@@ -18,6 +18,16 @@ export const ellipsePath = (cx: number, cy: number, rx: number, ry: number, deg:
   return `M${f4(cx - dx)} ${f4(cy - dy)}A${f4(rx)} ${f4(ry)} ${deg} 1 0 ${f4(cx + dx)} ${f4(cy + dy)}A${f4(rx)} ${f4(ry)} ${deg} 1 0 ${f4(cx - dx)} ${f4(cy - dy)}z`;
 };
 
+/** A rounded square round cx,cy: half-width h, corner radius c (0 for sharp corners), clockwise. */
+export const squarePath = (cx: number, cy: number, h: number, c: number): string => {
+  if (!(c > 0)) return `M${f4(cx - h)} ${f4(cy - h)}h${f4(2 * h)}v${f4(2 * h)}h${f4(-2 * h)}z`;
+  const a = h - c;
+  const arc = (dx: number, dy: number) => `a${f4(c)} ${f4(c)} 0 0 1 ${f4(dx)} ${f4(dy)}`;
+  return `M${f4(cx - a)} ${f4(cy - h)}h${f4(2 * a)}${arc(c, c)}v${f4(2 * a)}${arc(-c, c)}h${f4(-2 * a)}${arc(-c, -c)}v${f4(-2 * a)}${arc(c, -c)}z`;
+};
+
+/** A clip's outline: a circle, or a rounded square when it has a corner. */
+const clipOutline = (c: Clip): string => (c.corner == null ? circlePath(c.x ?? 0, c.y ?? 0, c.r) : squarePath(c.x ?? 0, c.y ?? 0, c.r, c.corner));
 
 /** A number for SVG: at most four decimals, no trailing zeros. */
 const num = (v: number): string => String(Math.round(v * 1e4) / 1e4);
@@ -30,12 +40,12 @@ export function toSvg(drawing: Drawing, opt: { size?: number; title?: string } =
   const clips = new Map<string, string>();
   const defs: string[] = [];
   const clipId = (c: Clip) => {
-    const key = `${c.x ?? 0},${c.y ?? 0},${c.r},${c.inside}`;
+    const key = `${c.x ?? 0},${c.y ?? 0},${c.r},${c.inside}${c.corner == null ? '' : `,${c.corner}`}`;
     let id = clips.get(key);
     if (!id) {
       id = `c${clips.size}`;
       clips.set(key, id);
-      const circle = circlePath(c.x ?? 0, c.y ?? 0, c.r);
+      const circle = clipOutline(c);
       defs.push(
         c.inside
           ? `<clipPath id="${id}"><path d="${circle}"/></clipPath>`
@@ -54,6 +64,8 @@ export function toSvg(drawing: Drawing, opt: { size?: number; title?: string } =
         return `<circle cx="${num(s.x)}" cy="${num(s.y)}" r="${num(s.r)}" ${fill}${clip}/>`;
       case 'annulus':
         return `<path fill-rule="evenodd" d="${circlePath(0, 0, s.r1)}${circlePath(0, 0, s.r0)}" ${fill}${clip}/>`;
+      case 'square':
+        return `<path fill-rule="evenodd" d="${squarePath(0, 0, s.h, s.c)}${s.hole ? squarePath(0, 0, s.hole.h, s.hole.c) : ''}" ${fill}${clip}/>`;
       case 'path':
         return `<path d="${esc(s.d)}" ${fill}${clip}/>`;
     }

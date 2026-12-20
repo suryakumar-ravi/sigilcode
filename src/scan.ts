@@ -6,21 +6,16 @@
 // the slant from where the bubbles sit, then samples every slot at each turn
 // and hands the bits to the layout's Reed-Solomon words.
 
+import type { Anchor, RingAnchor } from './anchor.js';
 import { BIT_THRESHOLD, layRead, type RingLayout } from './layout.js';
+
+export type { Anchor, RingAnchor, SquareAnchor } from './anchor.js';
 
 /** RGBA pixels, row by row (an ImageData, or the same shape). */
 export interface Pixels {
   width: number;
   height: number;
   data: ArrayLike<number>;
-}
-
-/** The dark band the scanner looks for, in units of its inner edge. */
-export interface RingAnchor {
-  /** The band's outer edge. */
-  outer: number;
-  /** The middle inside this is kept clear of the code's bubbles (and may hold a face or logo). */
-  clear: number;
 }
 
 export interface RingScanOptions {
@@ -61,10 +56,11 @@ interface Found {
 export function scanRing<T>(
   img: Pixels,
   lay: RingLayout,
-  anchor: RingAnchor,
+  anchor: Anchor,
   accept: (data: number[]) => T | null,
   opt: RingScanOptions = {},
 ): RingScan<T> {
+  if (anchor.shape === 'square') throw new Error('square anchors are not scanned yet');
   const W = img.width;
   const H = img.height;
   const D = img.data;
