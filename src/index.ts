@@ -63,7 +63,7 @@ export { drawCanvas, type CanvasDrawOptions, type CanvasLike } from './canvas.js
 export { flattenPath, type Polygon } from './path.js';
 export { rasterize, type RasterOptions } from './raster.js';
 export { EVERYDAY, seeded, shoot, STILL, type ShootOptions, type Shot } from './camera.js';
-export { BASE_SIZE, check, FAULT_LEVELS, FAULTS, formatCheck, LEVEL_NAMES, type CheckOptions, type CheckReport, type CheckRow, type Fault } from './check.js';
+export { BASE_SIZE, check, checkForm, FAULT_LEVELS, FAULTS, formatCheck, LEVEL_NAMES, type CheckOptions, type CheckReport, type CheckRow, type Fault, type FormCheckOptions } from './check.js';
 export {
   encodeForm,
   FORM_KEYS,

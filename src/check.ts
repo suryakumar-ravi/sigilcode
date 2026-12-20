@@ -7,6 +7,9 @@ import { EVERYDAY, seeded, shoot, type Shot } from './camera.js';
 import { render, scanDesign, type Design } from './design.js';
 import { dataBits, layoutCode } from './layout.js';
 import { bitsToDigits, crcBits, type CheckBits } from './payload.js';
+import { drawForm, type FormDrawOptions } from './form-draw.js';
+import { scanForm } from './form-scan.js';
+import { encodeForm, FORM_MAX, type FormKey } from './forms.js';
 import { rasterize } from './raster.js';
 import type { Pixels } from './scan.js';
 
@@ -270,6 +273,41 @@ function measure(sub: Subject, opt: Omit<CheckOptions<unknown>, 'values' | 'samp
     worst,
     ranked: ranked.map(({ fault, rate }) => ({ fault, rate })),
   };
+}
+
+/** What `checkForm` tries: `check`'s options (a value is a number up to 2^40 − 1), and how to draw the form. */
+export interface FormCheckOptions extends Omit<CheckOptions<number>, 'quick'> {
+  /** How to draw it (pattern, colours, logo); black on white with no logo unless given. Scans expect a filled logo when it has one. */
+  draw?: Omit<FormDrawOptions, 'margin'>;
+}
+
+/**
+ * How often a code form reads through a phone camera, as `check` measures a
+ * design: every fault at every level on top of an everyday shot. Sizes are
+ * the form's longer side across the frame.
+ */
+export function checkForm(key: FormKey, opt: FormCheckOptions = {}): CheckReport {
+  const rnd = seeded(opt.seed ?? 1);
+  const values = opt.values ?? Array.from({ length: opt.samples ?? 2 }, () => Math.floor(rnd() * (FORM_MAX + 1)));
+  if (!values.length) throw new RangeError('no values to check');
+  const frame = Math.round(opt.frame ?? 400);
+  const margin = 0.12;
+  return measure(
+    {
+      bits: 40,
+      count: values.length,
+      framed: (size) => size * (1 + 2 * margin),
+      pictures: values.map((v) => rasterize(drawForm(key, encodeForm(key, v), { ...opt.draw, margin }), { size: Math.round(1.5 * frame) })),
+      scan: (img, which) => {
+        const s = scanForm(img, key, { logo: !!opt.draw?.logo });
+        if (!s.read) return null;
+        return { right: s.read.value === values[which], err: s.read.err, erased: !!s.read.erased };
+      },
+    },
+    { ...opt, frame },
+    false,
+    rnd,
+  );
 }
 
 /** A fault's settings in words a designer reads: degrees, pixels, shares. */
