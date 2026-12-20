@@ -27,6 +27,13 @@
     "react-native"
   ],
   "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/suryakumar-ravi/sigilcode.git"
+  },
+  "bugs": {
+    "url": "https://github.com/suryakumar-ravi/sigilcode/issues"
+  },
   "author": "Surya",
   "type": "module",
   "main": "./dist/index.js",
