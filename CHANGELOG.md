@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.4.0 (unreleased)
+
+Codes made with 0.1 to 0.3 encode, draw and read exactly as before.
+
+### Added
+
+- **Rounded-square anchors.** A design's anchor can now be `{ shape: 'square', outer, clear, corner }`: a rounded-square band whose inner edge has half-width 1 and a corner radius of `corner` (0 to 0.6, 0.3 unless given) times that. The band is as wide at its corners as along its sides, and the clear middle is a smaller rounded square of the same shape. The layout's rings of slots sit inside it as they do in a round band. Round anchors are unchanged; `shape: 'circle'` may be given or left out. `Anchor` is either; `squareOutlines`, `squareReach`, `SQUARE_CORNER` and `SQUARE_CORNER_MAX` describe a square's outlines.
+- **Drawing squares.** `render` draws a square anchor as a new `square` shape (a rounded square, with a `hole` for the band) and clips decoration to rounded squares (a `Clip` with a `corner`). `toSvg`, `drawCanvas` and `rasterize` draw both; the canvas needs no `Path2D` for them. `squarePath` gives a rounded square as SVG path data.
+- **Scanning squares.** `scanRing` and `scanDesign` find a square band, fit a line to each of its four sides, and read the slant straight from where the lines cross. Square codes read at the tilts, blur, sizes and light that round codes do. `scan.ring` gives a square's centre and inner half-width.
+- **Checking squares.** `check` works for square designs; its `size` is a square band's width from side to side.
+- **Square and round codes kept apart.** A square code's bits carry a second, fixed mask over the layout's own, so they don't decode as a round code's with the same layout, and the scanner for a square design accepts only a band with four straight sides.
+
 ## 0.3.0 (2026-12-20)
 
 Codes made with 0.1 and 0.2 encode and read exactly as before.
