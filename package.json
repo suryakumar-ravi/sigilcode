@@ -1,0 +1,45 @@
+{
+  "name": "sigilcode",
+  "version": "0.1.0",
+  "description": "Scannable codes you design: Reed-Solomon, ring layouts and a camera-tested scanner in plain TypeScript, with no dependencies.",
+  "keywords": [
+    "barcode",
+    "scannable-code",
+    "visual-code",
+    "reed-solomon",
+    "scanner",
+    "camera",
+    "custom-code",
+    "ring-code"
+  ],
+  "license": "MIT",
+  "author": "Surya",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE"
+  ],
+  "sideEffects": false,
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "build": "rm -rf dist && tsc -p tsconfig.build.json",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}
