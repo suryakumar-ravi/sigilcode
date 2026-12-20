@@ -79,3 +79,4 @@ export {
   type FormLayout,
   type FormName,
 } from './forms.js';
+export { drawForm, mixLight, type FormDrawOptions } from './form-draw.js';
