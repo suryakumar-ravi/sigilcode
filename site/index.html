@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>sigilcode: scannable codes you design, in TypeScript</title>
+<meta name="description" content="sigilcode is a TypeScript library for round scannable codes you design yourself: your colours, dot shapes and decoration, Reed-Solomon error correction, SVG and canvas output, a camera scanner and a simulated phone camera that checks a design before you print it. No dependencies, MIT.">
+<link rel="canonical" href="https://sigilcode.pages.dev/">
+<meta name="theme-color" content="#f3f2ee">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="sigilcode">
+<meta property="og:title" content="sigilcode: scannable codes you design">
+<meta property="og:description" content="Design a round scannable code in your own colours and shapes, draw it as SVG, read it back from a camera, and check it before you print. TypeScript, no dependencies, MIT.">
+<meta property="og:url" content="https://sigilcode.pages.dev/">
+<meta property="og:image" content="https://sigilcode.pages.dev/img/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Round scannable codes drawn by sigilcode in several colours and dot shapes">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="sigilcode: scannable codes you design">
+<meta name="twitter:description" content="Design a round scannable code in your own colours and shapes, draw it as SVG, read it back from a camera, and check it before you print.">
+<meta name="twitter:image" content="https://sigilcode.pages.dev/img/og.png">
+<link rel="icon" href="img/logo.svg" type="image/svg+xml">
+<link rel="alternate" type="text/plain" href="llms.txt" title="llms.txt">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "SoftwareSourceCode",
+  "name": "sigilcode",
+  "description": "A TypeScript library for scannable codes you design: ring layouts, Reed-Solomon error correction with erasures, number and text payloads, pluggable art, SVG and canvas rendering, a camera scanner and a simulated phone camera that checks a design before it is printed. No runtime dependencies.",
+  "programmingLanguage": "TypeScript",
+  "runtimePlatform": ["Browser", "Node.js", "React Native", "Web Worker"],
+  "license": "https://opensource.org/licenses/MIT",
+  "url": "https://www.npmjs.com/package/sigilcode",
+  "codeRepository": "https://github.com/suryakumar-ravi/sigilcode",
+  "sameAs": "https://sigilcode.pages.dev/",
+  "version": "0.3.0",
+  "keywords": "scannable code, custom code, branded code, visual code, ring code, Reed-Solomon, camera scanner, SVG"
+}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@300..700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/site.css">
+</head>
+<body>
+<div class="site" data-vt="rise">
+<header>
+  <div class="w hd">
+    <a class="logo" href="#home" aria-label="sigilcode, home"><span class="lgm"></span><b>sigilcode</b></a>
+    <button class="navt" aria-expanded="false" aria-controls="nav">Menu</button>
+    <nav id="nav" aria-label="Main"><a href="#examples" data-for="example">Examples</a><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#developers">Developers</a><a href="https://github.com/suryakumar-ravi/sigilcode" rel="noopener">GitHub</a><a class="btn" href="https://www.npmjs.com/package/sigilcode" rel="noopener">Get it on npm</a></nav>
+  </div>
+</header>
+<main>
+
+<!-- HOME -->
+<div class="pg" data-pg="home" data-title="Scannable codes you design">
+  <section class="w hero">
+    <div>
+      <h1>Scannable codes you <em>design</em>.</h1>
+      <p class="lead">sigilcode is a TypeScript library for round, camera-readable codes. It turns a number or a short word into a ring of dots with Reed-Solomon error correction, draws it in your colours and shapes as SVG or on a canvas, and reads it back from a camera frame.</p>
+      <div class="row"><a class="btn" href="#studio">Design a code</a><a class="btn ol" href="#examples">See examples</a></div>
+      <div class="row" style="margin-top:14px"><span class="inst"><span>npm i sigilcode</span><button type="button" data-copy="npm i sigilcode">Copy</button></span></div>
+    </div>
+    <div class="stage" id="sg-hero">
+      <div class="disc"></div>
+      <div class="code"><div id="sg-h1"></div><div id="sg-h2" style="opacity:0"></div></div>
+      <div class="scanl" aria-hidden="true"></div>
+      <div class="tagb" aria-live="polite"><b id="sg-hn">Plain</b><span id="sg-hl">drawn by the package</span></div>
+    </div>
+  </section>
+  <div class="strip" aria-label="Example codes"><div class="mq" style="--s:60s"><div id="sg-strip"></div></div></div>
+
+  <section class="w sec" id="use-it-when" style="padding-bottom:0">
+    <div class="sh"><h2 data-r>Use it when…</h2><p data-r>sigilcode is for a code that is part of your design and is read by your own app or web page. Reach for it instead of building a code from scratch.</p></div>
+    <div class="use">
+      <div data-r><h3>The code should look like your design</h3><p>Pick the ink and paper colours, the dot shape, and marks for the middle and round the band. The parts the scanner needs stay readable, whatever the art does.</p></div>
+      <div data-r style="--d:.06s"><h3>Your own app or page does the scanning</h3><p>The scanner ships with the package: plain TypeScript with no dependencies, for browsers, Node, React Native and workers. A camera frame takes tens of milliseconds.</p></div>
+      <div data-r style="--d:.12s"><h3>It carries a short ID</h3><p>A whole number of up to 40 bits, or a word of up to 7 letters, that your server looks up. The 48-bit layout holds a 40-bit value and an 8-bit check.</p></div>
+    </div>
+    <p class="mute" data-r style="margin-top:18px;font-size:15px">Not a fit when any camera app must read it with no app of yours, or when the code itself has to hold a whole web address or long text.</p>
+  </section>
+
+  <section class="w sec">
+    <div class="sty">
+      <div>
+        <h2 style="font-size:clamp(34px,4.4vw,60px);margin-bottom:18px" data-r>Two bit styles, any dot.</h2>
+        <p class="mute" data-r>A slot shows its bit by size or by tone, and the art decides what a dot looks like. Every code here is drawn in your browser by the package itself.</p>
+        <div class="duo" data-r>
+          <div><span class="lb" id="sg-hsl">Bit style</span><div class="seg" id="sg-hs" role="group" aria-labelledby="sg-hsl"><button type="button" aria-pressed="true" data-v="size">Size</button><button type="button" aria-pressed="false" data-v="tone">Tone</button></div></div>
+          <div><span class="lb" id="sg-hdl">Dots</span><div class="seg" id="sg-hd" role="group" aria-labelledby="sg-hdl"></div></div>
+        </div>
+        <div class="stl" data-r>
+          <div><b>Size</b><span>A big dot is 1 and a small dot 0. Every slot shows a dot.</span></div>
+          <div><b>Tone</b><span>Every dot is the same size: dark for 1, and light or left out for 0.</span></div>
+          <div><b>Dots</b><span>Round by default, or any shape the art draws. It is drawn in the dot's colour and clipped to its circle.</span></div>
+          <div><b>Decoration</b><span>Marks in the clear middle or round the band, clipped so they never reach the slots.</span></div>
+        </div>
+      </div>
+      <div class="big" data-r="scale"><div class="sgw" id="sg-hsv"></div></div>
+    </div>
+  </section>
+
+  <section class="w" style="padding-bottom:clamp(64px,8vw,128px)">
+    <div class="sh"><h2 data-r>On paper, screens and signs</h2><p data-r>Mockups: each code is drawn live by the package and laid over a photo of a blank item. Print a code and try it with a real phone before you print many.</p></div>
+    <div class="mkg" id="sg-hmk"></div>
+  </section>
+
+  <section class="dark sec">
+    <div class="w">
+      <div class="sh"><h2 data-r>From value to scan</h2><p data-r>The same few steps every time, in both directions. You choose the layout, the payload and the art; the package does the rest.</p></div>
+      <div class="flow">
+        <div data-r><h3>Encode</h3><p>A payload turns a number, bytes or text into data digits, with an optional CRC so a wrong read is turned away.</p></div>
+        <div data-r style="--d:.06s"><h3>Protect</h3><p>Reed-Solomon over four-bit digits or bytes adds check digits that fix damaged and unsure slots.</p></div>
+        <div data-r style="--d:.12s"><h3>Draw</h3><p><code>render</code> lays the bits on rings of slots and applies your art; <code>toSvg</code> and <code>drawCanvas</code> draw the shapes.</p></div>
+        <div data-r style="--d:.18s"><h3>Read</h3><p><code>scanDesign</code> finds the band in a camera frame, fits it at a slant, samples every slot and decodes the words.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="w sec">
+    <div class="sh"><h2 data-r>What it does today</h2><p data-r>Version 0.3, early. The API may change before 1.0.</p></div>
+    <div style="overflow-x:auto" data-r><table class="cmp">
+      <thead><tr><th>Topic</th><th>Today</th></tr></thead>
+      <tbody>
+        <tr><td>Shape</td><td>Round codes: a dark band with rings of dots inside it. More anchor shapes are planned, starting with a rounded square.</td></tr>
+        <tr><td>Capacity</td><td>Tens of bits: a number, a few bytes or a short word. Use it as an ID that your server looks up.</td></tr>
+        <tr><td>Colours</td><td>Any colours, dark on light. The ink must be at most 55% as bright as the paper; <code>render</code> checks it.</td></tr>
+        <tr><td>Reading</td><td>Only your own scanner reads these codes: ship the scanner in your app or web page.</td></tr>
+        <tr><td>Speed</td><td>A camera frame with <code>quick: true</code> takes tens of milliseconds in plain JavaScript.</td></tr>
+        <tr><td>Checking</td><td><code>check</code> photographs a design with a simulated phone camera under eight faults at four levels and counts the reads.</td></tr>
+      </tbody></table></div>
+  </section>
+
+  <section class="w" style="padding-bottom:clamp(64px,8vw,128px)">
+    <div class="cta"><h2 data-r>Your design already has a look. Now its code can too.</h2><a class="btn" href="#studio" data-r>Open the studio</a></div>
+  </section>
+</div>
+
+<!-- EXAMPLES -->
+<div class="pg" data-pg="examples" data-title="Examples">
+  <section class="w ph"><h1>Examples</h1><p>Eight designs made with the package's own art hooks: colours, dot shapes and decoration. Each one is drawn live; open one to photograph it with the simulated camera, scan the photo and check how often it reads.</p></section>
+  <div class="w"><div class="exg" id="sg-exg"></div></div>
+</div>
+
+<!-- EXAMPLE DETAIL -->
+<div class="pg" data-pg="example" data-title="Example">
+  <section class="w" style="padding-top:clamp(28px,4vw,56px)">
+    <a class="go" href="#examples" style="flex-direction:row-reverse">All examples</a>
+    <div class="exd">
+      <div>
+        <div class="tile" id="sg-dt"></div>
+      </div>
+      <div>
+        <span class="mute" id="sg-di">Example</span>
+        <h1 id="sg-dn">Design</h1>
+        <p id="sg-dd" style="font-size:17px"></p>
+        <div class="kv" id="sg-dk"></div>
+        <span class="mute" style="font-size:14px;display:block;margin-bottom:10px">Colours</span>
+        <div class="sws" id="sg-dc"></div>
+        <div class="row" style="margin-top:28px"><a class="btn" id="sg-dedit" href="#studio">Edit this in the studio</a><a class="btn ol" id="sg-dsvg" href="#" download>Download SVG</a></div>
+      </div>
+    </div>
+    <div class="exd" style="align-items:start">
+      <div class="panel" data-camera="detail">
+        <h3>Photograph it, then scan</h3>
+        <p class="mute" style="font-size:15px">The package's simulated camera takes a picture of this code, and the scanner reads it.</p>
+      </div>
+      <div class="panel" data-check="detail">
+        <h3>Check how often it reads</h3>
+        <p class="mute" style="font-size:15px"><code>check</code> photographs the code under eight faults at four levels each and scans every shot.</p>
+      </div>
+    </div>
+    <h2 style="font-size:clamp(28px,3vw,40px);margin-bottom:20px">On a surface</h2>
+    <div id="sg-dm"></div>
+    <div class="pn" id="sg-dpn" style="margin-bottom:clamp(56px,7vw,100px)"></div>
+  </section>
+</div>
+
+<!-- STUDIO -->
+<div class="pg" data-pg="studio" data-title="Studio">
+  <section class="w ph"><h1>Studio</h1><p>Design a code and see it change as you go. Everything runs on this page with the package itself: drawing, the simulated camera, scanning and the check.</p></section>
+  <div class="w studio">
+    <div>
+      <div class="prev">
+        <div class="stage" id="sg-ss"><div class="code"><div id="sg-sv"></div></div><div class="scanl" aria-hidden="true"></div></div>
+        <div class="tools"><div class="seg" role="group" aria-label="Preview on" id="sg-pv"><button type="button" aria-pressed="true" data-pv="none">Code</button><button type="button" aria-pressed="false" data-pv="bags">Bag</button><button type="button" aria-pressed="false" data-pv="phone">Phone</button><button type="button" aria-pressed="false" data-pv="badge">Badge</button></div>
+          <div class="row"><button class="btn ol" type="button" id="sg-copy">Copy SVG</button><button class="btn" type="button" id="sg-dl">Download SVG</button></div></div>
+        <div class="pvm" id="sg-pvm" hidden></div>
+        <p class="out" id="sg-out" aria-live="polite"></p>
+      </div>
+      <div class="panel" data-camera="studio" style="margin-top:16px">
+        <h3>Photograph it, then scan</h3>
+        <p class="mute" style="font-size:15px">A picture from the package's simulated phone camera, read by the scanner. The ring it found is drawn in orange.</p>
+      </div>
+      <div class="panel" data-check="studio" style="margin-top:16px">
+        <h3>Check how often it reads</h3>
+        <p class="mute" style="font-size:15px">Runs <code>check</code> on this design in a background worker and prints <code>formatCheck</code>'s report.</p>
+      </div>
+    </div>
+    <div class="ctl">
+      <div><span class="lb" id="sg-anl">Anchor</span><div class="seg" data-k="anchor" role="group" aria-labelledby="sg-anl"></div><p class="hint">The dark band the scanner looks for. Round is the shape the package makes today.</p></div>
+      <div class="grp"><span class="lb" id="sg-lyl">Layout</span><div class="seg" data-k="layout" role="group" aria-labelledby="sg-lyl"></div><p class="hint" id="sg-lyh"></p></div>
+      <div class="grp"><span class="lb" id="sg-pyl">Carries</span><div class="seg" data-k="payload" role="group" aria-labelledby="sg-pyl"></div>
+        <label class="lb" for="sg-val" style="margin-top:14px">Value</label>
+        <div class="inrow"><input type="text" id="sg-val" autocomplete="off" spellcheck="false"><button type="button" id="sg-rnd">Random</button></div>
+        <p class="hint" id="sg-valh" aria-live="polite"></p></div>
+      <div class="grp"><span class="lb" id="sg-stl">Bit style</span><div class="seg" data-k="style" role="group" aria-labelledby="sg-stl"><button type="button" data-v="size">Size</button><button type="button" data-v="tone">Tone</button></div>
+        <div id="sg-zero" hidden><span class="lb" id="sg-zl" style="margin-top:14px">0 dots</span><div class="seg" data-k="zero" role="group" aria-labelledby="sg-zl"><button type="button" data-v="none">Left out</button><button type="button" data-v="light">Light</button></div></div></div>
+      <div class="grp"><span class="lb" id="sg-dtl">Dots</span><div class="seg" data-k="dots" role="group" aria-labelledby="sg-dtl"></div>
+        <span class="lb" id="sg-dsl" style="margin-top:14px">Dot size</span><div class="seg" data-k="dotSize" role="group" aria-labelledby="sg-dsl"><button type="button" data-v="regular">Regular</button><button type="button" data-v="smaller">Smaller</button></div></div>
+      <div class="grp"><span class="lb">Colours</span>
+        <div class="cols"><label><input type="color" data-c="ink"> Ink</label><label><input type="color" data-c="paper"> Paper</label><label id="sg-lightc"><input type="color" data-c="light"> Light dots</label><label><input type="color" data-c="accent"> Decoration</label></div>
+        <p class="hint" id="sg-contrast" aria-live="polite"></p>
+        <span class="lb" style="margin-top:14px">Or start from an example's colours</span><div class="presets" id="sg-pre"></div>
+      </div>
+      <div class="grp"><span class="lb" id="sg-mdl">Middle</span><div class="seg" data-k="middle" role="group" aria-labelledby="sg-mdl"></div></div>
+      <div class="grp"><span class="lb" id="sg-osl">Round the band</span><div class="seg" data-k="outside" role="group" aria-labelledby="sg-osl"></div><p class="hint">Decoration is clipped by the package: outside the band, past a thin line of paper, or inside the clear middle.</p></div>
+    </div>
+  </div>
+</div>
+
+<!-- HOW -->
+<div class="pg" data-pg="how" data-title="How it works">
+  <section class="w ph"><h1>How it works</h1><p>A sigilcode is a dark band with rings of dots inside it. The scanner finds the band, works out the slant it is seen at, reads every slot and lets Reed-Solomon fix what went wrong.</p></section>
+  <section class="w" style="padding-bottom:clamp(64px,8vw,120px)">
+    <div class="anat">
+      <div class="box" data-r="scale" style="background:var(--bg)"><div id="sg-anat"></div></div>
+      <div class="parts" data-r>
+        <div><i>A</i><p style="margin:0"><b>The band</b><span>The dark ring the scanner looks for first. Its inner edge is radius 1, and every other size is measured against it.</span></p></div>
+        <div><i>B</i><p style="margin:0"><b>Rings of slots</b><span>One bit each: a big dot is 1 and a small one 0, or dark and light in the tone style. Ring slot counts share no factor, so the pattern alone shows which way is up; no orientation mark is needed.</span></p></div>
+        <div><i>C</i><p style="margin:0"><b>The clear middle</b><span>Kept free of dots. The art may put a mark here, clipped to the middle.</span></p></div>
+        <div><i>D</i><p style="margin:0"><b>Round the band</b><span>Paper, and room for decoration, kept past a thin line of paper so it never touches the band.</span></p></div>
+      </div>
+    </div>
+  </section>
+  <section class="w" style="padding-bottom:clamp(64px,8vw,120px)">
+    <div class="sh"><h2 data-r>How a scan reads</h2><p data-r>What <code>scanDesign</code> does with a camera frame, step by step.</p></div>
+    <div class="steps">
+      <div data-r><h3>Find the band</h3><p>It looks for dark regions shaped like a band round a light middle.</p></div>
+      <div data-r style="--d:.05s"><h3>Fit the slant</h3><p>It fits an ellipse to the band's inner edge, then refines the slant from where the dots sit.</p></div>
+      <div data-r style="--d:.1s"><h3>Sample the slots</h3><p>Each slot is judged by how much of a small patch round its centre is dark, at every turn of the ring.</p></div>
+      <div data-r style="--d:.15s"><h3>Fix with Reed-Solomon</h3><p>Each word fixes e bad digits and f erasures while 2e + f ≤ n − k. Slots that sampled close to the line can be marked unsure and decoded as erasures.</p></div>
+      <div data-r style="--d:.2s"><h3>Check the payload</h3><p>The payload's <code>accept</code> turns the digits into a value, or turns them away when the CRC fails, and the scan goes on looking.</p></div>
+    </div>
+  </section>
+  <section class="w" style="padding-bottom:clamp(64px,8vw,120px)">
+    <div class="sh"><h2 data-r>See it read</h2><p data-r>Pick a design and a fault, take a picture with the simulated camera, and watch the scanner find the band and read the value.</p></div>
+    <div class="panel" data-camera="how"><label class="lb" for="sg-hwx" style="font-weight:500;font-size:14px;display:block;margin-bottom:8px">Design</label><select id="sg-hwx" style="height:44px;border-radius:12px;border:1px solid var(--line);background:#fff;padding:0 12px;max-width:100%"></select></div>
+  </section>
+  <section class="dark sec">
+    <div class="w">
+      <div class="sh"><h2 data-r>The standard layout</h2><p data-r>The 48-bit layout from the package's guide, used by most codes on this site.</p></div>
+      <div class="specs" data-r>
+        <div><strong>48 bits</strong><span>Of data: a 40-bit value and an 8-bit CRC</span></div>
+        <div><strong>128 slots</strong><span>On four rings of 23, 29, 35 and 41</span></div>
+        <div><strong>10 of 16</strong><span>Check digits in its Reed-Solomon word of bytes</span></div>
+        <div><strong>0</strong><span>Runtime dependencies</span></div>
+      </div>
+    </div>
+  </section>
+  <section class="w sec">
+    <div class="sh"><h2 data-r>Three rules for a code that scans</h2><p data-r>The verdicts below come from <code>check</code>, run in your browser on each code (one shot per fault and level).</p></div>
+    <div class="rules" id="sg-rules"></div>
+  </section>
+  <section class="w faq" style="padding-bottom:clamp(64px,8vw,120px)">
+    <h2 style="font-size:clamp(28px,3vw,40px);margin-bottom:16px">Questions</h2>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Can any camera app read a sigilcode?</button><div class="acc-b"><div><p>No. Only a scanner you ship reads these codes: this package, in your app or web page. It runs in browsers, Node, React Native and workers, and needs nothing else.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">How much can a code hold?</button><div class="acc-b"><div><p>Tens of bits. The standard layout holds 48: a whole number up to 1,099,511,627,775 or a word of up to 7 letters, with an 8-bit check. More slots need more rings or smaller dots, and every dot must still be a few pixels across in the picture. Use the code as an ID that your server looks up.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Can it be light on dark?</button><div class="acc-b"><div><p>Not today. The anchor is a dark band round a light middle, so the ink must be darker than the paper: at most 55% as bright. <code>render</code> throws a RangeError for colours that break this.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Can decoration break a scan?</button><div class="acc-b"><div><p>The art can't reach the parts the scanner reads: the band, the clear middle and the dots are always ink on paper, decoration is clipped to outside the band or inside the middle, and custom dots keep the dot's colour and circle. A dot shape that fills less of its circle does read less surely, so check the design.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">How close is the simulated camera to a real phone?</button><div class="acc-b"><div><p>It was tuned until its pictures read about as well as real phone photos do. It doesn't model depth of field, motion in one direction, colour casts or moiré, so test a printed code with a real phone before you print many.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Are other shapes coming?</button><div class="acc-b"><div><p>Yes: more anchor shapes, starting with a rounded square. Round is the only shape in the package today.</p></div></div></div>
+  </section>
+</div>
+
+<!-- DEVELOPERS -->
+<div class="pg" data-pg="developers" data-title="Developers">
+  <section class="w ph"><h1>Developers</h1><p>Install the package, describe a design, and draw, read and check it. Plain TypeScript and ES modules with no dependencies, MIT licensed.</p></section>
+  <section class="w" style="padding-bottom:clamp(64px,8vw,120px)">
+    <div class="dev">
+      <div>
+        <h2 style="font-size:clamp(26px,2.6vw,36px);margin-bottom:16px">Install</h2>
+        <p><span class="inst"><span>npm i sigilcode</span><button type="button" data-copy="npm i sigilcode">Copy</button></span></p>
+        <h2 style="font-size:clamp(26px,2.6vw,36px);margin:32px 0 16px">The main calls</h2>
+        <div class="endp">
+          <div><em>draw</em><code>render(design, value)</code><span>The code as plain shapes: paper, band, middle, dots and decoration.</span></div>
+          <div><em>draw</em><code>toSvg(drawing, { size })</code><span>An SVG document. <code>drawCanvas(ctx, drawing, { size })</code> draws onto a 2D canvas.</span></div>
+          <div><em>read</em><code>scanDesign(pixels, design, { quick })</code><span>Finds and reads a code in RGBA pixels, such as a canvas's ImageData.</span></div>
+          <div><em>check</em><code>check(design)</code><span>Photographs the design under eight faults and counts the reads. <code>formatCheck</code> prints the report.</span></div>
+          <div><em>camera</em><code>rasterize</code>, <code>shoot</code><span>A drawing as pixels with no canvas, and a simulated phone camera's photo of them.</span></div>
+          <div><em>parts</em><code>numberPayload</code>, <code>textPayload</code>, <code>reedSolomon</code><span>Payloads for numbers, bigints, bytes and text, and the Reed-Solomon codes underneath.</span></div>
+        </div>
+        <p class="mute" style="font-size:14.5px;margin-top:18px">The full guide is in the package's README on <a href="https://www.npmjs.com/package/sigilcode" rel="noopener">npm</a>, and the source is on <a href="https://github.com/suryakumar-ravi/sigilcode" rel="noopener">GitHub</a>. For tools and coding agents there is a short summary at <a href="llms.txt">llms.txt</a>.</p>
+      </div>
+      <div class="codeb" data-tabset>
+        <div class="tabs" data-tabs role="tablist"><button type="button" role="tab" data-t="design" aria-selected="true">design.js</button><button type="button" role="tab" data-t="draw">Draw</button><button type="button" role="tab" data-t="read">Read</button><button type="button" role="tab" data-t="check">Check</button><button type="button" role="tab" data-t="camera">Camera</button></div>
+        <div data-panel="design" role="tabpanel"><pre><span class="k">import</span> { hash01, numberPayload } <span class="k">from</span> <span class="s">'sigilcode'</span>;
+
+<span class="c">// 128 slots on four rings, one RS(16,6) word of bytes: 48 data bits.</span>
+<span class="k">const</span> layout = {
+  rings: [
+    { r: 0.4, n: 23 },
+    { r: 0.54, n: 29 },
+    { r: 0.68, n: 35 },
+    { r: 0.82, n: 41 },
+  ],
+  big: 0.045,
+  small: 0.02,
+  words: 1,
+  symbol: 8,
+  n: 16,
+  k: 6,
+  mask: Array.from({ length: 128 }, (_, i) =&gt; (hash01(3100 + i) &lt; 0.5 ? 1 : 0)),
+};
+
+<span class="k">export const</span> design = {
+  layout,
+  anchor: { outer: 1.25, clear: 0.3 },
+  payload: numberPayload(layout, { check: 8 }), <span class="c">// 40 bits of value, 8 of CRC</span>
+  art: { ink: <span class="s">'#1b1f3a'</span>, paper: <span class="s">'#fdf6e3'</span> },
+};</pre></div>
+        <div data-panel="draw" role="tabpanel"><pre><span class="k">import</span> { drawCanvas, render, toSvg } <span class="k">from</span> <span class="s">'sigilcode'</span>;
+<span class="k">import</span> { design } <span class="k">from</span> <span class="s">'./design.js'</span>;
+
+<span class="k">const</span> drawing = render(design, 123456789);
+
+<span class="c">// An SVG document, as a string.</span>
+<span class="k">const</span> svg = toSvg(drawing, { size: 320, title: <span class="s">'Code 123456789'</span> });
+
+<span class="c">// Or onto a 2D canvas, 320 px square.</span>
+drawCanvas(canvas.getContext(<span class="s">'2d'</span>), drawing, { size: 320 });</pre></div>
+        <div data-panel="read" role="tabpanel"><pre><span class="k">import</span> { scanDesign } <span class="k">from</span> <span class="s">'sigilcode'</span>;
+<span class="k">import</span> { design } <span class="k">from</span> <span class="s">'./design.js'</span>;
+
+<span class="c">// Each camera frame: draw the video onto a canvas and scan its pixels.</span>
+<span class="k">const</span> ctx = canvas.getContext(<span class="s">'2d'</span>, { willReadFrequently: <span class="k">true</span> });
+<span class="k">function</span> frame() {
+  ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+  <span class="k">const</span> scan = scanDesign(ctx.getImageData(0, 0, canvas.width, canvas.height), design, { quick: <span class="k">true</span> });
+  <span class="k">if</span> (scan.read) console.log(<span class="s">'read'</span>, scan.read.value, <span class="s">'fixed'</span>, scan.read.err, <span class="s">'digits'</span>);
+  <span class="k">else</span> requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);</pre></div>
+        <div data-panel="check" role="tabpanel"><pre><span class="k">import</span> { check, formatCheck } <span class="k">from</span> <span class="s">'sigilcode'</span>;
+<span class="k">import</span> { design } <span class="k">from</span> <span class="s">'./design.js'</span>;
+
+<span class="k">const</span> report = check(design); <span class="c">// 99 shots through a simulated phone camera</span>
+console.log(formatCheck(report));
+<span class="k">if</span> (report.wrong) <span class="k">throw new</span> Error(<span class="s">'this design misreads'</span>);</pre></div>
+        <div data-panel="camera" role="tabpanel"><pre><span class="k">import</span> { EVERYDAY, rasterize, render, scanDesign, shoot } <span class="k">from</span> <span class="s">'sigilcode'</span>;
+<span class="k">import</span> { design } <span class="k">from</span> <span class="s">'./design.js'</span>;
+
+<span class="k">const</span> picture = rasterize(render(design, 123456789), { size: 600 });
+<span class="k">const</span> photo = shoot(picture, { ...EVERYDAY, tilt: 0.4, glare: 0.5 }, { size: 400, seed: 7 });
+console.log(scanDesign(photo, design, { quick: <span class="k">true</span> }).read); <span class="c">// { value: 123456789, err: 0 }</span></pre></div>
+        <div class="copy"><button type="button" id="sg-cpy">Copy code</button></div>
+      </div>
+    </div>
+  </section>
+</div>
+
+</main>
+<footer>
+  <div class="w">
+    <div class="ft">
+      <div><a class="logo" href="#home" aria-label="sigilcode, home"><span class="lgm"></span><b>sigilcode</b></a><p>Scannable codes you design. A TypeScript library with no dependencies, MIT licensed.</p></div>
+      <div><b>Site</b><a href="#examples">Examples</a><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#developers">Developers</a></div>
+      <div><b>Package</b><a href="https://www.npmjs.com/package/sigilcode" rel="noopener">sigilcode on npm</a><a href="https://github.com/suryakumar-ravi/sigilcode" rel="noopener">Source on GitHub</a><a href="llms.txt">llms.txt</a></div>
+    </div>
+    <div class="fine"><span>Every code on this site is drawn, photographed and scanned in your browser by sigilcode 0.3.</span><span>Mockup photos from Pexels, used under the Pexels licence. <button type="button" id="sg-credb" aria-expanded="false" aria-controls="sg-cred">Photo credits</button></span></div>
+    <ul class="cred" id="sg-cred" hidden></ul>
+  </div>
+</footer>
+</div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

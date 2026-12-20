@@ -60,7 +60,7 @@ code,pre,.mono{font-family:'Geist Mono',ui-monospace,monospace}
 
 /* logo */
 .logo{display:flex;align-items:center;gap:10px;text-decoration:none;min-height:44px}
-.logo svg{width:30px;height:30px;flex:none}
+.logo svg{width:30px;height:30px;flex:none;color:inherit}
 .logo b{font-weight:600;font-size:20px;letter-spacing:-.045em}
 
 /* header */
