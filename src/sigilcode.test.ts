@@ -39,7 +39,7 @@ function draw(value: number, turn: number, S = 360, R = 120): Pixels {
   return { width: S, height: S, data };
 }
 
-describe('ringcode', () => {
+describe('sigilcode', () => {
   it('Reed-Solomon fixes up to (15 - K) / 2 bad digits, for any K', () => {
     for (const K of [3, 5, 6, 7, 9, 11]) {
       const rs = reedSolomon(K);
