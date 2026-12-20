@@ -1,4 +1,8 @@
+<p align="center"><a href="https://sigilcode.pages.dev"><img src="https://sigilcode.pages.dev/img/logo.svg" width="96" height="96" alt="sigilcode logo"></a></p>
+
 # sigilcode
+
+**[Website and studio](https://sigilcode.pages.dev)**: design a code, photograph it with the simulated camera and check it, all in your browser. **[npm](https://www.npmjs.com/package/sigilcode)** · **[GitHub](https://github.com/suryakumar-ravi/sigilcode)**
 
 **Scannable codes you design.** sigilcode is the engine under a camera-readable code with a round or rounded-square frame: error correction, a layout of bits, payloads, rendering and a scanner that finds the code in a photo and reads it. You decide how the code looks and what it carries.
 
