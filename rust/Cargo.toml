@@ -4,6 +4,7 @@ version = "0.1.0"
 edition = "2024"
 description = "Encode Sigilcode byte payloads into interleaved slot bits"
 license = "MIT"
+repository = "https://github.com/suryakumar-ravi/sigilcode"
 publish = false
 
 [lib]

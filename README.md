@@ -13,6 +13,10 @@
 
 > **Status: 1.0, stable.** A code is a dark band, round or a rounded square, with dots inside it. Codes made with any earlier version still encode, draw and read exactly as before, and [Stability](#stability) says what every 1.x keeps the same.
 
+### Rust encoder
+
+The [Rust implementation](https://github.com/suryakumar-ravi/sigilcode/tree/main/rust) encodes fixed-length byte payloads into masked, interleaved slot bits. Its output is checked against this TypeScript implementation. Use TypeScript for rendering, camera scanning and decoding.
+
 ### Use it when
 
 - You want a code that people scan with a phone camera, and you want it to look like part of your own design: your colours, your logo in the middle, your dot shapes, a round or square frame.
