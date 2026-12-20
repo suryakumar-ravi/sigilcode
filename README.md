@@ -1,36 +1,89 @@
 # sigilcode
 
-**Scannable codes you design.** sigilcode is the engine under a round, camera-readable code: error correction, a layout of bits, and a scanner that finds the code in a photo and reads it. You decide how the code looks and what it means.
+**Scannable codes you design.** sigilcode is the engine under a round, camera-readable code: error correction, a layout of bits, payloads, rendering and a scanner that finds the code in a photo and reads it. You decide how the code looks and what it carries.
 
 - Plain TypeScript, no dependencies. It runs in browsers, Node, React Native and workers.
 - Reads codes seen at a slant, blurred, unevenly lit or on a dark background, and is tested against real phone cameras.
-- Fixes damaged reads with Reed-Solomon. Each 15-digit word fixes up to 4 bad digits.
+- Fixes damaged reads with Reed-Solomon over four-bit digits or bytes. Slots the scanner isn't sure of are treated as erasures, which lets a word fix more damage.
 
-> **Status: 0.1, early.** Only round codes are supported so far: a dark ring with bubbles inside it. The API will change before 1.0.
+> **Status: 0.2, early.** Only round codes are supported so far: a dark ring with dots inside it. The API may change before 1.0. Codes made with 0.1 still encode and read exactly as before.
 
 ## How a code is made
 
 ```
-payload ─► Reed-Solomon ─► layout ─► your art ─► SVG / canvas
-pixels  ─► find the ring ─► correct the slant ─► sample the slots ─► Reed-Solomon ─► payload
+value ─► payload ─► Reed-Solomon ─► layout ─► render(art) ─► SVG / canvas
+pixels ─► find the ring ─► correct the slant ─► sample the slots ─► Reed-Solomon ─► payload ─► value
 ```
 
 | Part | What you choose |
 |---|---|
 | **Layout** | Rings of slots (radius and count). Give each ring a slot count that shares no factor with the others: then the pattern alone shows which way is up, and no orientation mark is needed. |
-| **Bits** | A big bubble is 1 and a small bubble is 0, at the radii you set. |
-| **Error correction** | `k` data digits in each 15-digit word, and how many words. Fewer data digits means more damage can be fixed. |
+| **Error correction** | Digits of 4 bits (`symbol: 4`, the default) or 8 bits (`symbol: 8`), `n` digits a word, `k` of them data, and how many words. Fewer data digits means more damage can be fixed. |
+| **Bit style** | `size`: a big dot is 1 and a small dot 0. `tone`: every dot is the same size; a dark dot is 1, and a light dot or no dot is 0. |
 | **Anchor** | The dark band round the light middle that the scanner looks for. Its inner edge is radius 1, and every other size is measured against it. |
-| **Art** | Everything else: colours, decoration, a logo in the middle. Keep the band and the bubbles in clear contrast. |
-| **Meaning** | Your `accept(digits)` function turns the digits into a value, or rejects them. |
+| **Payload** | What the digits mean: a number, a bigint, bytes or text, with an optional CRC check. |
+| **Art** | Ink and paper colours, decoration outside the band or in the clear middle (a face, a logo), and the dots' shape. |
 
-## Example
+## Quick start
 
 ```ts
-import { digitsOf, hash01, layBits, numberOf, ringSlots, scanRing, circlePath, type RingLayout, type RingAnchor } from 'sigilcode';
+import { hash01, numberPayload, render, scanDesign, toSvg, type Design, type RingLayout } from 'sigilcode';
 
-// 60 slots on three rings, one RS(15,5) word: 5 data digits = 20 bits.
+// 128 slots on four rings, one RS(16,6) word of bytes: 48 data bits.
 const layout: RingLayout = {
+  rings: [
+    { r: 0.4, n: 23 },
+    { r: 0.54, n: 29 },
+    { r: 0.68, n: 35 },
+    { r: 0.82, n: 41 },
+  ],
+  big: 0.045,
+  small: 0.02,
+  words: 1,
+  symbol: 8,
+  n: 16,
+  k: 6,
+  mask: Array.from({ length: 128 }, (_, i) => (hash01(3100 + i) < 0.5 ? 1 : 0)),
+};
+
+const design: Design<number> = {
+  layout,
+  anchor: { outer: 1.25, clear: 0.3 },
+  payload: numberPayload(layout, { check: 8 }), // 40 bits of value, 8 of CRC
+};
+
+// Draw: an SVG document, 240 px square.
+const svg = toSvg(render(design, 123456789), { size: 240 });
+
+// Read: RGBA pixels from a canvas, a camera frame or a decoded image.
+const scan = scanDesign(pixels, design, { quick: true });
+if (scan.read) console.log(scan.read.value, 'fixed', scan.read.err, 'digits');
+```
+
+`scan.ring` tells you where a code was seen even when it didn't read, so a scanner screen can show that it has found something.
+
+## Layouts
+
+A `RingLayout` has rings of slots, two dot radii, and its Reed-Solomon words. Its rings must hold exactly `n × words × symbol` slots. Each digit takes `symbol` slots in a row, ring by ring; with more than one word, digits are dealt to the words in turn, so a smudge spoils one digit of several words rather than many of one. The `mask` (one 0 or 1 per slot) is XORed over the bits so no code looks too regular.
+
+| Field | Meaning |
+|---|---|
+| `rings` | `{ r, n }`: a ring's radius and its slot count. |
+| `big`, `small` | Dot radii: a 1 and a 0 in the size style; in the tone style every dot is `big`. |
+| `style` | `'size'` (the default) or `'tone'`. |
+| `symbol` | Bits a digit: 4 (the default) or 8. |
+| `n` | Digits a word: 15 unless given. At most 15 for 4-bit digits, 255 for bytes. |
+| `k` | Data digits a word. |
+| `words` | Words in the code. |
+| `mask` | One bit per slot. |
+
+`dataBits(layout)` says how much a layout carries; `layoutCode(layout)` gives its Reed-Solomon code and checks the rings hold the words.
+
+Two examples:
+
+```ts
+// 60 slots, one RS(15,5) word of four-bit digits: 20 data bits, fixing up to 5 bad digits.
+const small: RingLayout = {
   rings: [
     { r: 0.45, n: 17 },
     { r: 0.62, n: 19 },
@@ -42,32 +95,105 @@ const layout: RingLayout = {
   k: 5,
   mask: Array.from({ length: 60 }, (_, i) => (hash01(500 + i) < 0.5 ? 1 : 0)),
 };
-const anchor: RingAnchor = { outer: 1.25, clear: 0.3 };
 
-// Draw: one bubble per slot, big for 1 and small for 0 (units of the band's inner radius).
-const bits = layBits(layout, digitsOf(0x12345, 5));
-const bubbles = ringSlots(layout).map((s, i) => circlePath(s.x, s.y, bits[i] ? layout.big : layout.small)).join('');
-// …draw a dark band from radius 1 to anchor.outer, then fill `bubbles`.
-
-// Read: RGBA pixels from a canvas, a camera frame or a decoded image.
-const scan = scanRing(pixels, layout, anchor, numberOf, { quick: true });
-if (scan.read) console.log(scan.read.value.toString(16), 'fixed', scan.read.err, 'digits');
+// The 48-bit layout above with same-size dots: dark for 1, nothing for 0.
+const toned: RingLayout = { ...layout, style: 'tone' };
 ```
 
-`scan.ring` tells you where a code was seen even when it didn't read, so a scanner screen can show that it has found something.
+## Payloads
 
-## Good to know
+A payload turns a value into a layout's data digits (`encode`) and back (`accept`, which returns null for digits that aren't a real value). `accept` is what the scanner takes. Each payload fills the layout's data bits, and `check` keeps the last 4, 8, 12, 16, 24 or 32 of them for a CRC of the rest, so a read that slipped past Reed-Solomon by mistake is still turned away.
 
-- **Only your own scanner reads these codes.** Phone cameras and QR apps won't. Ship the scanner in your app or web page.
-- **Capacity is small:** tens of bits. Use it for an ID that your server looks up, not a whole URL.
-- **Scanning runs in plain JavaScript.** For camera frames, pass `quick: true`; the next frame serves as the retry.
+```ts
+import { BASE32, bigintPayload, bytesPayload, numberPayload, textPayload } from 'sigilcode';
+
+// Whole numbers: up to 53 bits as numbers, any size as bigints.
+const id = numberPayload(layout, { check: 8 }); // id.bits === 40
+id.encode(123456789); // the layout's data digits
+const big = bigintPayload(layout); // 0n to 2n ** 48n - 1n
+
+// Bytes: as many whole bytes as the value's bits hold.
+const raw = bytesPayload(layout, { check: 8 }); // raw.length === 5
+raw.encode(Uint8Array.from([1, 2, 3, 4, 5]));
+
+// Text in any alphabet, at any length up to the most that fits; no padding.
+const word = textPayload(layout, BASE32, { check: 8 }); // word.maxLength === 7
+word.encode('HELLO');
+const pin = textPayload(small, '0123456789'); // pin.maxLength === 5
+```
+
+For your own formats, `digitsToBits`, `bitsToDigits`, `bytesToDigits`, `digitsToBytes` and `crcBits` are there too, and any `(digits) => value | null` function works as `accept`.
+
+## Bit styles
+
+```ts
+// Size: big dots for 1, small for 0. Every slot shows a dot.
+const sized: Design<number> = { layout, anchor: { outer: 1.25, clear: 0.3 }, payload: id };
+
+// Tone: dark dots for 1; 0s are left out, or drawn light with art.light.
+const tone: Design<string> = {
+  layout: toned,
+  anchor: { outer: 1.25, clear: 0.3 },
+  payload: textPayload(toned, BASE32, { check: 8 }),
+  art: { light: '#d8d8d8' },
+};
+```
+
+The scanner judges each slot by how much of a small patch round its centre is dark: over 42% is a 1 in the size style and over 25% in the tone style (blur shrinks dark dots). Both styles read at any turn, at a slant, blurred and noisy.
+
+## Art
+
+`render(design, value)` returns a `Drawing`: shapes in units of the band's inner radius, centred on 0,0. Each shape is a `rect`, `circle`, `annulus` or SVG `path`, with a fill, a `role` (`paper`, `band`, `clear`, `dot` or `decoration`) and sometimes a `clip` circle. Dots carry their slot and bit. `toSvg(drawing)` makes an SVG document; `drawCanvas(ctx, drawing, { size })` draws onto a 2D canvas (path shapes need `Path2D` or a `makePath` option). Your own renderer can draw the same list.
+
+```ts
+import { drawCanvas, render, toSvg, type Art } from 'sigilcode';
+
+const art: Art = {
+  paper: '#fdf6e3',
+  ink: '#1b1f3a',
+  margin: 0.45,
+  // Outside the band: clipped there, past a thin line of paper.
+  outside: () => [{ kind: 'path', d: 'M0 -1.65L0.08 -1.45L-0.08 -1.45Z', fill: '#7a1f1f', role: 'decoration' }],
+  // In the clear middle: clipped to it.
+  middle: () => [{ kind: 'circle', x: 0, y: 0, r: 0.3, fill: '#e0a030', role: 'decoration' }],
+  // Square dots, drawn in the dot's colour and kept within its circle.
+  dot: (s) => [{ kind: 'path', d: `M${s.x - s.r} ${s.y - s.r}h${2 * s.r}v${2 * s.r}h${-2 * s.r}Z`, fill: s.fill, role: 'dot' }],
+};
+
+const drawing = render({ ...design, art }, 123456789);
+const svg = toSvg(drawing, { size: 320, title: 'My code' });
+drawCanvas(canvas.getContext('2d')!, drawing, { size: 320 });
+```
+
+The art can't spoil a read: the band, the clear middle and the dots are always ink on paper; decoration is clipped to outside the band or inside the middle; and custom dots keep the dot's colour and circle. Colours are hex (`#rgb` or `#rrggbb`) so `render` can check them: ink must be at most 55% as bright as the paper, and a tone code's light dots at least 75%. Without art, a code is plain black on white.
+
+## Reading
+
+`scanDesign(pixels, design, options)` is `scanRing(pixels, layout, anchor, payload.accept, options)`:
+
+| Option | Meaning |
+|---|---|
+| `quick` | For camera frames: try only the likeliest few rings and slants. The next frame is the retry. |
+| `maxErr` | Bad digits each word may fix that it has to find itself; 3 unless given. More fixes more damage but lets more wrong reads through, so pair it with a check. |
+| `erasures` | On unless false. When nothing reads plainly, digits whose slots sampled close to the threshold are marked unsure and decoded as erasures, at the likeliest slants only. |
+
+A read is `{ value, err }`, where `err` counts the digits fixed, plus `erased` when erasures were needed. Erasure reads always leave at least 20 bits of checks unused, and a plain read is always preferred, so every code that read plainly reads the same.
+
+Lower down, `reedSolomon(k, { n, symbol })` gives the RS(n, k) code, whose `dec(word, maxErr, erasures)` fixes `e` errors and `f` erasures whenever 2e + f ≤ n − k; `layBits` and `layRead` move between data digits and slot bits.
+
+## Limits
+
+- **Only your own scanner reads these codes.** Ship the scanner in your app or web page.
+- **Capacity is small:** tens of bits, a few bytes or a short word. Use it for an ID that your server looks up. The 128-slot layout above carries 48 bits; more slots need more rings or smaller dots, and every dot must still be a few pixels across in the picture.
+- **Dark on light only.** The anchor is a dark band round a light middle, so ink must be darker than the paper.
+- **Scanning runs in plain JavaScript.** A camera frame with `quick: true` takes tens of milliseconds. A full search of a photo that holds no readable code can take a few hundred.
+- **Round codes only,** for now.
 
 ## Roadmap
 
-- More data per code (48 bits and up), and byte or text payloads.
-- Treating faint slots as unsure, which roughly doubles how much damage a word can fix.
-- A plug-in API for art, and a `check(design)` that reports how often a design reads under simulated tilt, blur, glare and dim light.
+- A `check(design)` that reports how often a design reads under simulated tilt, blur, glare and dim light.
 - More anchor shapes, starting with a rounded square.
+- A web playground for designing codes.
 
 ## License
 
