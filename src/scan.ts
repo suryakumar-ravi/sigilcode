@@ -229,7 +229,7 @@ export function scanRing<T>(
     for (let t = 0; t < tries.length; t++) {
       const { v, sc } = tries[t];
       // Erasures only at the likeliest slants, where a wrong read is least likely.
-      const r = readAt(at, c, v, me, sc, lay, accept, opt.erasures !== false && t < guess.length ? { found: c, out: unsure } : null);
+      const r = readAt(ringLook(at, c, v), sc, lay, accept, opt.erasures !== false && t < guess.length ? { found: c, out: unsure } : null, me);
       if (r && (!best || r.err < best.err)) best = { ...r, at: c };
       if (best && best.err === 0) break;
     }
@@ -389,15 +389,31 @@ function slant(c: Found, spots: number[], k: number, lay: RingLayout, anchor: Ri
 const PATCH_BIG = 0.066;
 
 
+/** How dark the picture is at a point in the code's units (0 or 1), for a ring fit at the slant v. */
+function ringLook(at: (x: number, y: number) => number, c: Found, v: [number, number]): (x: number, y: number) => number {
+  const [vx, vy] = v;
+  const vv = vx * vx + vy * vy;
+  const g = 1 / Math.sqrt(1 - vv);
+  const gk = vv ? (g - 1) / vv : 0;
+  const M = c.M;
+  return (x, y) => {
+    // The boost: x' = (x + (γ-1)(v·x)v/|v|² + γv) / (γ(v·x) + γ).
+    const vd = vx * x + vy * y;
+    const w = g * (vd + 1);
+    const u = (x + gk * vd * vx + g * vx) / w;
+    const z = (y + gk * vd * vy + g * vy) / w;
+    return at(c.x + M[0] * u + M[1] * z, c.y + M[2] * u + M[3] * z);
+  };
+}
+
+/** Samples every slot at each turn through `look` and decodes; the best read, or null. */
 function readAt<T>(
-  at: (x: number, y: number) => number,
-  c: Found,
-  v: [number, number],
-  maxErr: number,
+  look: (x: number, y: number) => number,
   scales: number[],
   lay: RingLayout,
   accept: (data: number[]) => T | null,
   unsure: { found: Found; out: { best: { value: T; err: number; erased: number; at: Found } | null } } | null,
+  maxErr = 3,
 ): { value: T; err: number } | null {
   const A = 360;
   const PH: [number, number][] = [[0, 0]];
@@ -409,11 +425,6 @@ function readAt<T>(
     for (let k = 0; k < m; k++) PH.push([q * Math.cos((2 * Math.PI * k) / m), q * Math.sin((2 * Math.PI * k) / m)]);
   }
   const NP = PH.length;
-  const [vx, vy] = v;
-  const vv = vx * vx + vy * vy;
-  const g = 1 / Math.sqrt(1 - vv);
-  const gk = vv ? (g - 1) / vv : 0;
-  const M = c.M;
   let best: { value: T; err: number } | null = null;
   for (const sc of scales) {
     const S = lay.rings.map((gr) => {
@@ -424,16 +435,7 @@ function readAt<T>(
         const bx = r * Math.cos(t);
         const by = r * Math.sin(t);
         let n = 0;
-        for (const q of PH) {
-          const x = bx + sc * q[0];
-          const y = by + sc * q[1];
-          // The boost: x' = (x + (γ-1)(v·x)v/|v|² + γv) / (γ(v·x) + γ).
-          const vd = vx * x + vy * y;
-          const w = g * (vd + 1);
-          const u = (x + gk * vd * vx + g * vx) / w;
-          const z = (y + gk * vd * vy + g * vy) / w;
-          n += at(c.x + M[0] * u + M[1] * z, c.y + M[2] * u + M[3] * z);
-        }
+        for (const q of PH) n += look(bx + sc * q[0], by + sc * q[1]);
         s[a] = n / NP;
       }
       return s;
