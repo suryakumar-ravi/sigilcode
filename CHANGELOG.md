@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 (2026-12-20)
+
+The first stable version. Codes made with 0.1 to 0.4 encode, draw and read exactly as before, and the README's Stability section says what every 1.x keeps the same.
+
+### Changed
+
+- **Misuse throws a `RangeError`** that says what is wrong, where 0.4 drew or read nonsense: pixels whose width, height or data don't fit together; a `size` below one pixel for `rasterize` or `shoot`; an anchor that can't be drawn (an unknown `shape`, a round `outer` of 1 or less, a `clear` outside 0 to 1, a square `corner` outside 0 to 0.6); data digits of the wrong count or out of range for `layBits` or a Reed-Solomon `enc`. A Reed-Solomon `dec` given a digit out of range returns null. A well-formed picture never throws, whatever is in it.
+
+### Added
+
+- **Every runtime.** The package's export map now has a `default` condition, so bundlers and tools that don't ask for `import` find it, and `sigilcode/package.json` can be read. On Node versions that can `require()` an ES module, `require('sigilcode')` works.
+- **Square codes pinned.** Tests fix the bits, drawing, pixels and scan of rounded-square codes, as they already did for round ones.
+- **Junk never reads.** Tests show that empty, tiny, flat, noisy and patterned pictures, and dark rings and squares with no code inside, don't read as a code.
+- **Every export documented,** with a doc comment your editor shows.
+- **Continuous integration** typechecks, tests and builds on Node 22 and 24, and installs and uses the packed package on Node 18 and 20.
+
 ## 0.4.0 (2026-12-20)
 
 Codes made with 0.1 to 0.3 encode, draw and read exactly as before.

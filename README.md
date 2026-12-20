@@ -11,7 +11,7 @@
 - Fixes damaged reads with Reed-Solomon over four-bit digits or bytes. Slots the scanner isn't sure of are treated as erasures, which lets a word fix more damage.
 - Checks a design before you print it: `check` photographs it with a simulated phone camera under tilt, blur, glare, dim light and more, and reports how often it reads.
 
-> **Status: 0.4, early.** A code is a dark band, round or a rounded square, with dots inside it. The API may change before 1.0. Codes made with 0.1 to 0.3 still encode and read exactly as before.
+> **Status: 1.0, stable.** A code is a dark band, round or a rounded square, with dots inside it. Codes made with any earlier version still encode, draw and read exactly as before, and [Stability](#stability) says what every 1.x keeps the same.
 
 ### Use it when
 
