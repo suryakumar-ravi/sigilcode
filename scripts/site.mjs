@@ -1,20 +1,33 @@
-// Readies site/ to deploy: copies the built package (dist/*.js) into
-// site/lib/, where the pages import it as ES modules. Run `npm run site`.
+// Readies site/ to deploy: bundles the built package (dist/index.js) into
+// site/lib/sigilcode.js, one minified script that sets the global SGL, which
+// the page loads before its own scripts. Run `npm run site`.
 
-import { cpSync, existsSync, mkdirSync, readdirSync, rmSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { build } from 'esbuild';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
-const dist = join(root, 'dist');
+const entry = join(root, 'dist', 'index.js');
 const lib = join(root, 'site', 'lib');
+const out = join(lib, 'sigilcode.js');
 
-if (!existsSync(join(dist, 'index.js'))) {
+if (!existsSync(entry)) {
   console.error('dist/index.js is missing: run `npm run build` first.');
   process.exit(1);
 }
+const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
 rmSync(lib, { recursive: true, force: true });
 mkdirSync(lib, { recursive: true });
-const files = readdirSync(dist).filter((f) => f.endsWith('.js'));
-for (const f of files) cpSync(join(dist, f), join(lib, f));
-console.log(`site/ is ready to deploy: ${files.length} modules copied to site/lib/.`);
+await build({
+  entryPoints: [entry],
+  outfile: out,
+  bundle: true,
+  format: 'iife',
+  globalName: 'SGL',
+  minify: true,
+  target: 'es2020',
+  banner: { js: `/*! sigilcode ${version}, MIT licence, https://github.com/suryakumar-ravi/sigilcode */` },
+  logLevel: 'warning',
+});
+console.log(`site/ is ready to deploy: site/lib/sigilcode.js (${statSync(out).size} bytes, sigilcode ${version}).`);

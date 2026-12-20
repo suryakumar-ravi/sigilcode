@@ -66,6 +66,7 @@
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
+    "esbuild": "0.28.2",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   }
