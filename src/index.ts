@@ -64,3 +64,18 @@ export { flattenPath, type Polygon } from './path.js';
 export { rasterize, type RasterOptions } from './raster.js';
 export { EVERYDAY, seeded, shoot, STILL, type ShootOptions, type Shot } from './camera.js';
 export { BASE_SIZE, check, FAULT_LEVELS, FAULTS, formatCheck, LEVEL_NAMES, type CheckOptions, type CheckReport, type CheckRow, type Fault } from './check.js';
+export {
+  encodeForm,
+  FORM_KEYS,
+  FORM_MAX,
+  FORM_PATTERNS,
+  formKey,
+  formLayout,
+  isFormKey,
+  readForm,
+  type CellRead,
+  type FormCell,
+  type FormKey,
+  type FormLayout,
+  type FormName,
+} from './forms.js';
