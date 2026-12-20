@@ -1,12 +1,14 @@
-// Reading a ring code from pixels.
+// Reading a code from pixels.
 //
 // The anchor is a dark band round a light middle: its inner edge is the unit
-// circle the layout is measured in. The scanner finds dark regions shaped like
-// a band, fits an ellipse to the inner edge (a code seen at a slant), guesses
-// the slant from where the bubbles sit, then samples every slot at each turn
-// and hands the bits to the layout's Reed-Solomon words.
+// the layout is measured in. The scanner finds dark regions shaped like a
+// band. A round band's inner edge is fitted with an ellipse (a code seen at a
+// slant) and the slant guessed from where the bubbles sit; a square band's
+// four sides are fitted with lines, whose crossings give the slant outright.
+// Then it samples every slot at each turn and hands the bits to the layout's
+// Reed-Solomon words.
 
-import type { Anchor, RingAnchor } from './anchor.js';
+import { anchoredLayout, squareOutlines, type Anchor, type RingAnchor } from './anchor.js';
 import { BIT_THRESHOLD, layRead, type RingLayout } from './layout.js';
 
 export type { Anchor, RingAnchor, SquareAnchor } from './anchor.js';
@@ -31,7 +33,10 @@ export interface RingScanOptions {
   erasures?: boolean;
 }
 
-/** What a look at a picture found: the ring (its centre and inner radius, in pixels), and what it holds if it read. */
+/**
+ * What a look at a picture found: the anchor (its centre and inner radius, or
+ * a square's inner half-width, in pixels), and what it holds if it read.
+ */
 export interface RingScan<T> {
   ring: { x: number; y: number; r: number } | null;
   /** `err` counts the digits fixed; `erased`, there only when used, the unsure digits that were decoded as erasures. */
@@ -40,16 +45,22 @@ export interface RingScan<T> {
 
 type Affine = [number, number, number, number];
 
-/** A ring found in a picture: the inner edge's centre, and M taking the unit circle onto it. */
+/**
+ * An anchor found in a picture: the inner edge's centre, and M taking the
+ * unit circle onto it (for a square, the fit's slope at the centre). A
+ * square's fit also has H, the perspective map from the code's units onto
+ * the picture, relative to ox,oy in units of s.
+ */
 interface Found {
   x: number;
   y: number;
   M: Affine;
   score: number;
+  H?: { h: number[]; ox: number; oy: number; s: number };
 }
 
 /**
- * Finds a ring code laid out as `lay` round `anchor` and reads it. `accept`
+ * Finds a code laid out as `lay` round `anchor` (round or square) and reads it. `accept`
  * turns the data digits into a value, or null to reject them (a failed check
  * of its own), and the scan goes on looking.
  */
@@ -60,7 +71,9 @@ export function scanRing<T>(
   accept: (data: number[]) => T | null,
   opt: RingScanOptions = {},
 ): RingScan<T> {
-  if (anchor.shape === 'square') throw new Error('square anchors are not scanned yet');
+  // A square anchor: its outlines (checked), and its slots' bits under their second mask.
+  const square = anchor.shape === 'square' ? squareOutlines(anchor) : null;
+  const read = anchoredLayout(lay, anchor);
   const W = img.width;
   const H = img.height;
   const D = img.data;
@@ -153,14 +166,16 @@ export function scanRing<T>(
     const fill = cnt / (bw * bh);
     const mx = (x0 + x1) / 2;
     const my = (y0 + y1) / 2;
-    if (asp < 0.6 || asp > 1.67 || fill < 0.05 || fill > 0.45) continue;
+    // A square band fills more of its box than a round one, most when it sits square to the frame.
+    if (asp < 0.6 || asp > 1.67 || fill < 0.05 || fill > (square ? 0.62 : 0.45)) continue;
     if (lab[Math.round(my) * W + Math.round(mx)] === L) continue;
     const ux = sx / cnt;
     const uy = sy / cnt;
     const cxx = sxx / cnt - ux * ux;
     const cyy = syy / cnt - uy * uy;
     const cxy = sxy / cnt - ux * uy;
-    const s2 = (1 + anchor.outer * anchor.outer) / 4;
+    // An annulus's spread along each axis, or a square band's.
+    const s2 = square ? (1 + anchor.outer * anchor.outer) / 3 : (1 + anchor.outer * anchor.outer) / 4;
     // The band's affine shape from its second moments: A = sqrt(cov/s2), symmetric.
     const a = cxx / s2;
     const b = cxy / s2;
@@ -178,7 +193,12 @@ export function scanRing<T>(
     return X < 0 || Y < 0 || X >= W || Y >= H ? 0 : dk[Y * W + X];
   };
   const found: Found[] = [];
-  for (const c of C.slice(0, 10)) {
+  if (square) {
+    for (const c of C.slice(0, 10)) {
+      const f = fitSquare(c, lab, W, H, at, square.inner.c);
+      if (f) found.push(f);
+    }
+  } else for (const c of C.slice(0, 10)) {
     // The band's inner edge, where the light middle meets the dark band, is radius 1. It stays
     // sharp whatever is round the code: the outer edge runs into a dark page. Walk out to it.
     const s0 = Math.sqrt(Math.abs(c.A[0] * c.A[3] - c.A[1] * c.A[2])) || 1;
@@ -223,13 +243,20 @@ export function scanRing<T>(
   // Reads that needed erasures: used only when nothing reads without them.
   const unsure: { best: { value: T; err: number; erased: number; at: Found } | null } = { best: null };
   for (const c of found.slice(0, opt.quick ? 2 : 4)) {
-    const guess = slant(c, spots, opt.quick ? 2 : 4, lay, anchor);
+    if (c.H) {
+      // The fit already holds the slant: read it as found, at a few sizes.
+      const r = readAt(squareLook(at, c), opt.quick ? QUICK : SCALES, read, accept, opt.erasures !== false ? { found: c, out: unsure } : null, me);
+      if (r && (!best || r.err < best.err)) best = { ...r, at: c };
+      if (best && best.err === 0) break;
+      continue;
+    }
+    const guess = slant(c, spots, opt.quick ? 2 : 4, lay, anchor as RingAnchor);
     // The bubbles' best guesses first; a photo then tries every slant, a camera frame leaves it to the next frame.
     const tries = opt.quick ? guess : [...guess, ...TILTS.map((v) => ({ v, sc: SCALES }))];
     for (let t = 0; t < tries.length; t++) {
       const { v, sc } = tries[t];
       // Erasures only at the likeliest slants, where a wrong read is least likely.
-      const r = readAt(ringLook(at, c, v), sc, lay, accept, opt.erasures !== false && t < guess.length ? { found: c, out: unsure } : null, me);
+      const r = readAt(ringLook(at, c, v), sc, read, accept, opt.erasures !== false && t < guess.length ? { found: c, out: unsure } : null, me);
       if (r && (!best || r.err < best.err)) best = { ...r, at: c };
       if (best && best.err === 0) break;
     }
@@ -240,6 +267,236 @@ export function scanRing<T>(
   if (best) return { ring, read: { value: best.value, err: best.err } };
   const u = unsure.best;
   return { ring, read: u ? { value: u.value, err: u.err, erased: u.erased } : null };
+}
+
+/** One of the inner edge's straight sides: points on it, and the line through them, n·p = d with |n| = 1. */
+interface Side {
+  x: number[];
+  y: number[];
+  n: [number, number];
+  d: number;
+  rms: number;
+}
+
+/** The line through points, least squares across it (the points' main axis); null for too few. */
+function fitLine(x: number[], y: number[]): Side | null {
+  const m = x.length;
+  if (m < 5) return null;
+  let mx = 0;
+  let my = 0;
+  for (let i = 0; i < m; i++) {
+    mx += x[i];
+    my += y[i];
+  }
+  mx /= m;
+  my /= m;
+  let a = 0;
+  let b = 0;
+  let c = 0;
+  for (let i = 0; i < m; i++) {
+    const dx = x[i] - mx;
+    const dy = y[i] - my;
+    a += dx * dx;
+    b += dx * dy;
+    c += dy * dy;
+  }
+  // The normal: the covariance's smaller axis.
+  const t = 0.5 * Math.atan2(2 * b, a - c) + Math.PI / 2;
+  const n: [number, number] = [Math.cos(t), Math.sin(t)];
+  const d = n[0] * mx + n[1] * my;
+  let e = 0;
+  for (let i = 0; i < m; i++) e += (n[0] * x[i] + n[1] * y[i] - d) ** 2;
+  return { x, y, n, d, rms: Math.sqrt(e / m) };
+}
+
+/** The line again without its worst fifth of points. */
+function refitLine(s: Side): Side | null {
+  const keep = s.x.map((_, i) => ({ i, e: Math.abs(s.n[0] * s.x[i] + s.n[1] * s.y[i] - s.d) })).sort((u, w) => u.e - w.e);
+  const use = keep.slice(0, Math.ceil(keep.length * 0.8)).map((k) => k.i);
+  return fitLine(
+    use.map((i) => s.x[i]),
+    use.map((i) => s.y[i]),
+  );
+}
+
+/** Where two lines cross, or null when they nearly run together. */
+function cross(a: Side, b: Side): [number, number] | null {
+  const det = a.n[0] * b.n[1] - a.n[1] * b.n[0];
+  if (Math.abs(det) < 0.2) return null;
+  return [(a.d * b.n[1] - b.d * a.n[1]) / det, (a.n[0] * b.d - b.n[0] * a.d) / det];
+}
+
+/** The perspective map taking each (u, v) to (X, Y): h0..h7 of X = (h0 u + h1 v + h2)/w, Y = (h3 u + h4 v + h5)/w, w = h6 u + h7 v + 1. */
+function homography(from: [number, number][], to: [number, number][]): number[] | null {
+  const N: number[][] = [];
+  for (let i = 0; i < 4; i++) {
+    const [u, v] = from[i];
+    const [X, Y] = to[i];
+    N.push([u, v, 1, 0, 0, 0, -u * X, -v * X, X]);
+    N.push([0, 0, 0, u, v, 1, -u * Y, -v * Y, Y]);
+  }
+  return solve(N);
+}
+
+/** The code's units at a picture point, by the map h taken back. */
+function unmap(h: number[], X: number, Y: number): [number, number] {
+  // The inverse of [[h0 h1 h2] [h3 h4 h5] [h6 h7 1]], up to scale.
+  const a = h[4] - h[5] * h[7];
+  const b = h[2] * h[7] - h[1];
+  const c = h[1] * h[5] - h[2] * h[4];
+  const d = h[5] * h[6] - h[3];
+  const e = h[0] - h[2] * h[6];
+  const f = h[2] * h[3] - h[0] * h[5];
+  const g = h[3] * h[7] - h[4] * h[6];
+  const k = h[1] * h[6] - h[0] * h[7];
+  const l = h[0] * h[4] - h[1] * h[3];
+  const w = g * X + k * Y + l;
+  return [(a * X + b * Y + c) / w, (d * X + e * Y + f) / w];
+}
+
+/** The code's corners, side by side: the corner after side j (right, bottom, left, top). */
+const CORNERS: [number, number][] = [
+  [1, 1],
+  [-1, 1],
+  [-1, -1],
+  [1, -1],
+];
+
+/** Points evenly round a rounded square (half-width 1, corner radius k), each with its outward normal. */
+function outline(k: number, count: number): { x: number; y: number; nx: number; ny: number }[] {
+  const a = 1 - k;
+  const side = 2 * a;
+  const arc = (Math.PI / 2) * k;
+  const quarter = side + arc;
+  const out: { x: number; y: number; nx: number; ny: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    let t = ((i + 0.5) / count) * 4 * quarter;
+    const j = Math.floor(t / quarter);
+    t -= j * quarter;
+    // Along the right side downwards from (1, -a), then round the corner at (a, a); turned j quarters.
+    let x: number;
+    let y: number;
+    let nx: number;
+    let ny: number;
+    if (t < side) {
+      [x, y, nx, ny] = [1, -a + t, 1, 0];
+    } else {
+      const th = (t - side) / (k || 1);
+      [nx, ny] = [Math.cos(th), Math.sin(th)];
+      [x, y] = [a + k * nx, a + k * ny];
+    }
+    for (let q = 0; q < j; q++) [x, y, nx, ny] = [-y, x, -ny, nx];
+    out.push({ x, y, nx, ny });
+  }
+  return out;
+}
+
+/**
+ * A square band's inner edge, from the dark region `c`: walk out from its
+ * middle to the band, split the edge into its four straight sides (corners
+ * left out), fit a line to each, and take the perspective map that sends
+ * the code's square onto the four lines' crossings. A real code is dark just
+ * outside that edge all the way round and light just inside it.
+ */
+function fitSquare(
+  c: { L: number; mx: number; my: number; A: Affine },
+  lab: Int32Array,
+  W: number,
+  H: number,
+  at: (x: number, y: number) => number,
+  k: number,
+): Found | null {
+  const s0 = Math.sqrt(Math.abs(c.A[0] * c.A[3] - c.A[1] * c.A[2])) || 1;
+  const U = c.A.map((v) => v / s0) as Affine;
+  // Edge points, measured from the middle in units of s0; t and r in the band's own (squared-up) frame.
+  const R = 192;
+  const px: number[] = [];
+  const py: number[] = [];
+  const pt: number[] = [];
+  const pr: number[] = [];
+  for (let i = 0; i < R; i++) {
+    const t = (2 * Math.PI * i) / R;
+    const dx = (U[0] * Math.cos(t) + U[1] * Math.sin(t)) * s0;
+    const dy = (U[2] * Math.cos(t) + U[3] * Math.sin(t)) * s0;
+    for (let r = 0.3; r < 2.2; r += 0.004) {
+      const X = Math.round(c.mx + dx * r);
+      const Y = Math.round(c.my + dy * r);
+      if (X < 0 || Y < 0 || X >= W || Y >= H) break;
+      if (lab[Y * W + X] === c.L) {
+        px.push((dx * (r - 0.002)) / s0);
+        py.push((dy * (r - 0.002)) / s0);
+        pt.push(t);
+        pr.push(r);
+        break;
+      }
+    }
+  }
+  if (px.length < R * 0.6) return null;
+  // The corners stick out furthest: the edge's four-fold turn points at them.
+  let zr = 0;
+  let zi = 0;
+  for (let i = 0; i < pt.length; i++) {
+    zr += pr[i] * pr[i] * Math.cos(4 * pt[i]);
+    zi += pr[i] * pr[i] * Math.sin(4 * pt[i]);
+  }
+  const corner = Math.atan2(zi, zr) / 4;
+  // First guess at the sides: points near the middle of each, by angle.
+  const reach = Math.atan(1 - k) - 0.1;
+  let groups: number[][] = [[], [], [], []];
+  for (let i = 0; i < pt.length; i++) {
+    let d = pt[i] - corner - Math.PI / 4;
+    d -= Math.floor(d / (Math.PI / 2) + 0.5) * (Math.PI / 2);
+    if (Math.abs(d) > reach) continue;
+    const j = (((Math.round((pt[i] - corner - Math.PI / 4 - d) / (Math.PI / 2)) % 4) + 4) % 4);
+    groups[j].push(i);
+  }
+  let h: number[] | null = null;
+  let sides: Side[] = [];
+  for (let pass = 0; pass < 2; pass++) {
+    sides = [];
+    for (const g of groups) {
+      const line = fitLine(
+        g.map((i) => px[i]),
+        g.map((i) => py[i]),
+      );
+      const better = line && refitLine(line);
+      if (!better) return null;
+      sides.push(better);
+    }
+    const to: [number, number][] = [];
+    for (let j = 0; j < 4; j++) {
+      const p = cross(sides[j], sides[(j + 1) % 4]);
+      if (!p) return null;
+      to.push(p);
+    }
+    // Side j is the code's side j only up to a quarter turn, which the read finds by itself.
+    h = homography(CORNERS, to);
+    if (!h) return null;
+    // Again, now that the fit says which side each point is on and where the corners start.
+    groups = [[], [], [], []];
+    for (let i = 0; i < px.length; i++) {
+      const [u, v] = unmap(h, px[i], py[i]);
+      const along = Math.abs(u) > Math.abs(v) ? v : u;
+      const across = Math.abs(u) > Math.abs(v) ? Math.abs(u) : Math.abs(v);
+      if (Math.abs(along) > 1 - k - 0.05 || Math.abs(across - 1) > 0.15) continue;
+      groups[Math.abs(u) > Math.abs(v) ? (u > 0 ? 0 : 2) : v > 0 ? 1 : 3].push(i);
+    }
+  }
+  if (!h) return null;
+  // Straight sides: a rounded edge (a ring's) bends away from its lines.
+  if (sides.some((side) => side.rms > 0.02)) return null;
+  const look = (x: number, y: number) => {
+    const w = h![6] * x + h![7] * y + 1;
+    return at(c.mx + (s0 * (h![0] * x + h![1] * y + h![2])) / w, c.my + (s0 * (h![3] * x + h![4] * y + h![5])) / w);
+  };
+  let score = 0;
+  const edge = outline(k, 96);
+  for (const p of edge) score += look(p.x + 0.07 * p.nx, p.y + 0.07 * p.ny) - look(p.x - 0.1 * p.nx, p.y - 0.1 * p.ny);
+  score /= edge.length;
+  if (score <= 0.5) return null;
+  // The centre, and the map's slope there.
+  const M: Affine = [s0 * (h[0] - h[2] * h[6]), s0 * (h[1] - h[2] * h[7]), s0 * (h[3] - h[5] * h[6]), s0 * (h[4] - h[5] * h[7])];
+  return { x: c.mx + s0 * h[2], y: c.my + s0 * h[5], M, score, H: { h, ox: c.mx, oy: c.my, s: s0 } };
 }
 
 /**
@@ -403,6 +660,15 @@ function ringLook(at: (x: number, y: number) => number, c: Found, v: [number, nu
     const u = (x + gk * vd * vx + g * vx) / w;
     const z = (y + gk * vd * vy + g * vy) / w;
     return at(c.x + M[0] * u + M[1] * z, c.y + M[2] * u + M[3] * z);
+  };
+}
+
+/** How dark the picture is at a point in the code's units, for a square's perspective fit. */
+function squareLook(at: (x: number, y: number) => number, c: Found): (x: number, y: number) => number {
+  const { h, ox, oy, s } = c.H!;
+  return (x, y) => {
+    const w = h[6] * x + h[7] * y + 1;
+    return at(ox + (s * (h[0] * x + h[1] * y + h[2])) / w, oy + (s * (h[3] * x + h[4] * y + h[5])) / w);
   };
 }
 
