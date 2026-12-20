@@ -1,6 +1,6 @@
-// Reed-Solomon over GF(16): words of up to 15 four-bit digits, k of them data
-// and n - k checks. A word fixes e unknown bad digits and f known-bad ones
-// (erasures) as long as 2e + f ≤ n - k.
+// Reed-Solomon over GF(16) or GF(256): words of n four-bit digits (n ≤ 15)
+// or bytes (n ≤ 255), k of them data and n - k checks. A word fixes e unknown
+// bad digits and f known-bad ones (erasures) as long as 2e + f ≤ n - k.
 
 /** A binary field GF(2^m): exp and log tables. */
 interface Field {
@@ -27,17 +27,22 @@ function field(m: number, poly: number): Field {
   return { m, q1, exp, log };
 }
 
-const GF16 = field(4, 0x13);
+const FIELDS = { 4: field(4, 0x13), 8: field(8, 0x11d) } as const;
 
 /** Digits in one GF(16) word. */
 export const RS_N = 15;
 
+/** Bits in one digit: 4 (GF(16), the default) or 8 (GF(256), bytes). */
+export type SymbolBits = 4 | 8;
+
 export interface ReedSolomon {
+  /** Bits in each digit. */
+  readonly symbol: SymbolBits;
   /** Digits in a word. */
   readonly n: number;
   /** Data digits in a word. */
   readonly k: number;
-  /** k data digits and their n - k check digits. */
+  /** k data digits (each below 2^symbol) and their n - k check digits. */
   enc(d: number[]): number[];
   /**
    * n digits back to the k data digits, or null when it can't. It fixes at
@@ -163,16 +168,25 @@ function make(F: Field, n: number, k: number): ReedSolomon {
     if (syndromes(out).some((v) => v)) return null;
     return { data: out.slice(0, k), err };
   };
-  return { n, k, enc, dec };
+  return { symbol: F.m as SymbolBits, n, k, enc, dec };
 }
 
 const made = new Map<string, ReedSolomon>();
 
-/** The RS(15, K) code over GF(16), for 1 ≤ K ≤ 14. */
-export function reedSolomon(K: number): ReedSolomon {
-  if (!Number.isInteger(K) || K < 1 || K > 14) throw new RangeError(`RS(15, ${K}) needs 1 ≤ K ≤ 14`);
-  const key = `4:15:${K}`;
+/**
+ * The RS(n, k) code: k data digits in words of n. Digits are four bits
+ * unless `symbol` is 8; n is 15 unless given, and at most 15 for four-bit
+ * digits or 255 for bytes. `reedSolomon(k)` is the RS(15, k) code over GF(16).
+ */
+export function reedSolomon(k: number, code: { n?: number; symbol?: SymbolBits } = {}): ReedSolomon {
+  const symbol = code.symbol ?? 4;
+  const n = code.n ?? RS_N;
+  if (symbol !== 4 && symbol !== 8) throw new RangeError(`Reed-Solomon digits are 4 or 8 bits, not ${symbol}`);
+  const F = FIELDS[symbol];
+  if (!Number.isInteger(n) || n < 2 || n > F.q1) throw new RangeError(`RS(${n}, ${k}) over ${symbol}-bit digits needs 2 ≤ n ≤ ${F.q1}`);
+  if (!Number.isInteger(k) || k < 1 || k >= n) throw new RangeError(`RS(${n}, ${k}) needs 1 ≤ k < n`);
+  const key = `${symbol}:${n}:${k}`;
   let rs = made.get(key);
-  if (!rs) made.set(key, (rs = make(GF16, RS_N, K)));
+  if (!rs) made.set(key, (rs = make(F, n, k)));
   return rs;
 }

@@ -11,7 +11,7 @@
 // It knows nothing of what a code means or how it looks beyond the anchor and
 // the bubbles: the payload (accept) and the art are yours.
 
-export { reedSolomon, RS_N, type ReedSolomon } from './rs.js';
+export { reedSolomon, RS_N, type ReedSolomon, type SymbolBits } from './rs.js';
 export { dataDigits, digitsOf, hash01, layBits, layRead, numberOf, ringSlots, slotCount, SPARE_CHECK_BITS, type LayReadOptions, type RingLayout } from './layout.js';
 export { scanRing, type Pixels, type RingAnchor, type RingScan, type RingScanOptions } from './scan.js';
 export { circlePath, ellipsePath } from './svg.js';
