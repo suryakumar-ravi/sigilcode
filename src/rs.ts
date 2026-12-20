@@ -1,129 +1,178 @@
-// Reed-Solomon over GF(16): words of 15
-// four-bit digits, K of them data and 15 - K checks, so a word fixes up to
-// (15 - K) / 2 bad digits.
+// Reed-Solomon over GF(16): words of up to 15 four-bit digits, k of them data
+// and n - k checks. A word fixes e unknown bad digits and f known-bad ones
+// (erasures) as long as 2e + f ≤ n - k.
 
-const EXP = new Array<number>(30);
-const LOG = new Array<number>(16).fill(0);
-{
-  let x = 1;
-  for (let i = 0; i < 15; i++) {
-    EXP[i] = x;
-    LOG[x] = i;
-    x <<= 1;
-    if (x & 16) x ^= 0x13;
-  }
-  for (let i = 15; i < 30; i++) EXP[i] = EXP[i - 15];
+/** A binary field GF(2^m): exp and log tables. */
+interface Field {
+  /** Symbol bits. */
+  m: number;
+  /** Nonzero elements (2^m - 1), the longest word. */
+  q1: number;
+  exp: number[];
+  log: number[];
 }
-const mul = (a: number, b: number) => (a && b ? EXP[LOG[a] + LOG[b]] : 0);
-const inv = (a: number) => EXP[(15 - LOG[a]) % 15];
-const gpow = (x: number, p: number) => EXP[(((LOG[x] * p) % 15) + 15) % 15];
-const a2 = (i: number) => EXP[((i % 15) + 15) % 15];
 
-/** Digits in one word. */
+function field(m: number, poly: number): Field {
+  const q1 = (1 << m) - 1;
+  const exp = new Array<number>(2 * q1);
+  const log = new Array<number>(q1 + 1).fill(0);
+  let x = 1;
+  for (let i = 0; i < q1; i++) {
+    exp[i] = x;
+    log[x] = i;
+    x <<= 1;
+    if (x & (q1 + 1)) x ^= poly;
+  }
+  for (let i = q1; i < 2 * q1; i++) exp[i] = exp[i - q1];
+  return { m, q1, exp, log };
+}
+
+const GF16 = field(4, 0x13);
+
+/** Digits in one GF(16) word. */
 export const RS_N = 15;
-const N = RS_N;
-
-type Poly = number[];
-const pAdd = (p: Poly, q: Poly): Poly => {
-  const n = Math.max(p.length, q.length);
-  const r = new Array<number>(n).fill(0);
-  p.forEach((v, i) => {
-    r[i + n - p.length] = v;
-  });
-  q.forEach((v, i) => {
-    r[i + n - q.length] ^= v;
-  });
-  return r;
-};
-const pMul = (p: Poly, q: Poly): Poly => {
-  const r = new Array<number>(p.length + q.length - 1).fill(0);
-  for (let i = 0; i < p.length; i++) for (let j = 0; j < q.length; j++) r[i + j] ^= mul(p[i], q[j]);
-  return r;
-};
-const pScale = (p: Poly, x: number) => p.map((v) => mul(v, x));
-const pEval = (p: Poly, x: number) => {
-  let y = p[0];
-  for (let i = 1; i < p.length; i++) y = mul(y, x) ^ p[i];
-  return y;
-};
 
 export interface ReedSolomon {
-  /** K data digits (0–15) and their 15 - K check digits. */
+  /** Digits in a word. */
+  readonly n: number;
+  /** Data digits in a word. */
+  readonly k: number;
+  /** k data digits and their n - k check digits. */
   enc(d: number[]): number[];
-  /** Fifteen digits back to the K data digits, fixing at most `maxErr` bad ones; null when it can't. */
-  dec(msg: number[], maxErr: number): { data: number[]; err: number } | null;
+  /**
+   * n digits back to the k data digits, or null when it can't. It fixes at
+   * most `maxErr` bad digits it has to find itself, plus any at the
+   * `erasures` positions (digits known to be unsure), within 2·errors +
+   * erasures ≤ n - k. `err` counts the digits it changed.
+   */
+  dec(msg: number[], maxErr: number, erasures?: readonly number[]): { data: number[]; err: number } | null;
 }
 
-function make(K: number): ReedSolomon {
-  const NS = N - K;
-  let GEN: Poly = [1];
-  for (let i = 0; i < NS; i++) GEN = pMul(GEN, [1, a2(i)]);
-  const enc = (d: number[]): number[] => {
-    const m = d.concat(new Array<number>(NS).fill(0));
-    for (let i = 0; i < K; i++) {
-      const c = m[i];
-      if (c) for (let j = 1; j < GEN.length; j++) m[i + j] ^= mul(GEN[j], c);
-    }
-    return d.concat(m.slice(K));
+// Polynomials are arrays of coefficients, lowest power first.
+function make(F: Field, n: number, k: number): ReedSolomon {
+  const { exp, log, q1 } = F;
+  const mul = (a: number, b: number) => (a && b ? exp[log[a] + log[b]] : 0);
+  const div = (a: number, b: number) => (a ? exp[log[a] + q1 - log[b]] : 0);
+  const alpha = (i: number) => exp[((i % q1) + q1) % q1];
+  const evalLow = (p: number[], x: number) => {
+    let y = 0;
+    for (let i = p.length - 1; i >= 0; i--) y = mul(y, x) ^ p[i];
+    return y;
   };
-  const dec = (msg: number[], maxErr: number): { data: number[]; err: number } | null => {
-    const synd = [0];
-    for (let i = 0; i < NS; i++) synd.push(pEval(msg, a2(i)));
-    if (synd.every((v) => !v)) return { data: msg.slice(0, K), err: 0 };
-    let el: Poly = [1];
-    let ol: Poly = [1];
-    for (let i = 0; i < NS; i++) {
-      const k = i + 1;
-      let d = synd[k];
-      for (let j = 1; j < el.length; j++) d ^= mul(el[el.length - 1 - j], synd[k - j]);
-      ol = ol.concat([0]);
-      if (d) {
-        if (ol.length > el.length) {
-          const nl = pScale(ol, d);
-          ol = pScale(el, inv(d));
-          el = nl;
-        }
-        el = pAdd(el, pScale(ol, d));
+  const polyMul = (p: number[], q: number[]) => {
+    const r = new Array<number>(p.length + q.length - 1).fill(0);
+    for (let i = 0; i < p.length; i++) if (p[i]) for (let j = 0; j < q.length; j++) r[i + j] ^= mul(p[i], q[j]);
+    return r;
+  };
+  const ns = n - k;
+  // The generator, highest power first: (x + α^0)(x + α^1)…(x + α^(ns-1)).
+  let gen = [1];
+  for (let i = 0; i < ns; i++) {
+    const g = new Array<number>(gen.length + 1).fill(0);
+    for (let j = 0; j < gen.length; j++) {
+      g[j] ^= gen[j];
+      g[j + 1] ^= mul(gen[j], alpha(i));
+    }
+    gen = g;
+  }
+  const enc = (d: number[]): number[] => {
+    const m = d.concat(new Array<number>(ns).fill(0));
+    for (let i = 0; i < k; i++) {
+      const c = m[i];
+      if (c) for (let j = 1; j < gen.length; j++) m[i + j] ^= mul(gen[j], c);
+    }
+    return d.concat(m.slice(k));
+  };
+  // Digit p of a word is the coefficient of x^(n-1-p); its locator is α^(n-1-p).
+  const locOf = (p: number) => alpha(n - 1 - p);
+  const syndromes = (msg: number[]) => {
+    const s: number[] = [];
+    for (let i = 0; i < ns; i++) {
+      const x = alpha(i);
+      let y = 0;
+      for (const v of msg) y = mul(y, x) ^ v;
+      s.push(y);
+    }
+    return s;
+  };
+  const dec = (msg: number[], maxErr: number, erasures: readonly number[] = []): { data: number[]; err: number } | null => {
+    if (msg.length !== n) return null;
+    const S = syndromes(msg);
+    if (S.every((v) => !v)) return { data: msg.slice(0, k), err: 0 };
+    const er = [...new Set(erasures)].filter((p) => p >= 0 && p < n);
+    const f = er.length;
+    if (f > ns) return null;
+    // Erasure locator Γ(x) = Π (1 + X x).
+    let gamma = [1];
+    for (const p of er) gamma = polyMul(gamma, [1, locOf(p)]);
+    // Forney syndromes: Γ(x)S(x), past the erasures' share.
+    const xi = polyMul(gamma, S).slice(0, ns);
+    const T = xi.slice(f);
+    // Berlekamp-Massey on them: the locator of the bad digits not already known.
+    let sigma = [1];
+    let B = [1];
+    let L = 0;
+    let shift = 1;
+    let b = 1;
+    for (let r = 0; r < T.length; r++) {
+      let d = T[r];
+      for (let i = 1; i <= L; i++) d ^= mul(sigma[i] ?? 0, T[r - i]);
+      if (!d) {
+        shift++;
+        continue;
+      }
+      const c = div(d, b);
+      const next = sigma.slice();
+      for (let i = 0; i < B.length; i++) {
+        const j = i + shift;
+        while (next.length <= j) next.push(0);
+        next[j] ^= mul(c, B[i]);
+      }
+      if (2 * L <= r) {
+        B = sigma;
+        L = r + 1 - L;
+        b = d;
+        shift = 1;
+      } else shift++;
+      sigma = next;
+    }
+    while (sigma.length > 1 && !sigma[sigma.length - 1]) sigma.pop();
+    const e = sigma.length - 1;
+    if (e !== L || e > maxErr || 2 * e + f > ns) return null;
+    // Every bad digit: Ψ = σΓ, its roots found by trying each position.
+    const psi = polyMul(sigma, gamma);
+    const pos: number[] = [];
+    for (let p = 0; p < n; p++) if (!evalLow(psi, div(1, locOf(p)))) pos.push(p);
+    if (pos.length !== psi.length - 1) return null;
+    // Forney: the value at each, X·Ω(X⁻¹)/Ψ'(X⁻¹), with Ω = SΨ mod x^ns.
+    const omega = polyMul(S, psi).slice(0, ns);
+    const dpsi = psi.map((v, i) => (i & 1 ? v : 0)).slice(1);
+    const out = msg.slice();
+    let err = 0;
+    for (const p of pos) {
+      const X = locOf(p);
+      const xinv = div(1, X);
+      const den = evalLow(dpsi, xinv);
+      if (!den) return null;
+      const y = mul(X, div(evalLow(omega, xinv), den));
+      if (y) {
+        out[p] ^= y;
+        err++;
       }
     }
-    while (el.length && !el[0]) el.shift();
-    const errs = el.length - 1;
-    if (errs * 2 > NS || errs > maxErr) return null;
-    const rl = el.slice().reverse();
-    const pos: number[] = [];
-    for (let i = 0; i < N; i++) if (pEval(rl, gpow(2, i)) === 0) pos.push(N - 1 - i);
-    if (pos.length !== errs) return null;
-    const cp = pos.map((p) => N - 1 - p);
-    let loc: Poly = [1];
-    cp.forEach((i) => {
-      loc = pMul(loc, pAdd([1], [gpow(2, i), 0]));
-    });
-    const sr = synd.slice().reverse();
-    const pr = pMul(sr, loc);
-    const ev = pr.slice(pr.length - loc.length).reverse();
-    const X = cp.map((i) => gpow(2, -(15 - i)));
-    const E = new Array<number>(N).fill(0);
-    for (let i = 0; i < X.length; i++) {
-      const xi = inv(X[i]);
-      let lp = 1;
-      for (let j = 0; j < X.length; j++) if (j !== i) lp = mul(lp, 1 ^ mul(xi, X[j]));
-      if (!lp) return null;
-      const y = mul(X[i], pEval(ev.slice().reverse(), xi));
-      E[pos[i]] = mul(y, inv(lp));
-    }
-    const out = pAdd(msg, E);
-    for (let i = 0; i < NS; i++) if (pEval(out, a2(i))) return null;
-    return { data: out.slice(0, K), err: errs };
+    if (syndromes(out).some((v) => v)) return null;
+    return { data: out.slice(0, k), err };
   };
-  return { enc, dec };
+  return { n, k, enc, dec };
 }
 
-const made = new Map<number, ReedSolomon>();
+const made = new Map<string, ReedSolomon>();
 
-/** The RS(15, K) code, for 1 ≤ K ≤ 14. */
+/** The RS(15, K) code over GF(16), for 1 ≤ K ≤ 14. */
 export function reedSolomon(K: number): ReedSolomon {
   if (!Number.isInteger(K) || K < 1 || K > 14) throw new RangeError(`RS(15, ${K}) needs 1 ≤ K ≤ 14`);
-  let rs = made.get(K);
-  if (!rs) made.set(K, (rs = make(K)));
+  const key = `4:15:${K}`;
+  let rs = made.get(key);
+  if (!rs) made.set(key, (rs = make(GF16, RS_N, K)));
   return rs;
 }
