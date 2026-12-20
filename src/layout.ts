@@ -52,24 +52,72 @@ export function layBits(lay: RingLayout, data: number[]): number[] {
   return b.map((v, i) => v ^ lay.mask[i]);
 }
 
-/** Slots read as 1 or 0 back to the data digits, each word fixing at most `maxErr` bad digits. */
-export function layRead(lay: RingLayout, bits: number[], maxErr: number): { data: number[]; err: number } | null {
+/** How a layout's slots are read back. */
+export interface LayReadOptions {
+  /**
+   * How sure each slot's bit is: how far its sample sat from the threshold,
+   * slot by slot. With it, a word that won't decode is tried again with its
+   * unsure digits marked as erasures, when they are few enough.
+   */
+  sure?: ArrayLike<number>;
+  /** A slot less sure than this makes its digit unsure; 0.12 unless given. */
+  unsure?: number;
+}
+
+/**
+ * Check bits a word keeps unused when it decodes with erasures, so a wrong
+ * read is still caught: erasures and errors together leave at least this
+ * many bits of checks spare.
+ */
+export const SPARE_CHECK_BITS = 20;
+
+/**
+ * Slots read as 1 or 0 back to the data digits, each word fixing at most
+ * `maxErr` bad digits. `erased` (only there when used) counts the digits
+ * decoded as erasures.
+ */
+export function layRead(
+  lay: RingLayout,
+  bits: number[],
+  maxErr: number,
+  opt: LayReadOptions = {},
+): { data: number[]; err: number; erased?: number } | null {
   const rs = reedSolomon(lay.k);
+  const per = 4;
   const words: number[][] = Array.from({ length: lay.words }, () => []);
+  const sure: number[][] = Array.from({ length: lay.words }, () => []);
   for (let j = 0; j < RS_N * lay.words; j++) {
     let v = 0;
-    for (let b = 0; b < 4; b++) v = (v << 1) | (bits[j * 4 + b] ^ lay.mask[j * 4 + b]);
+    let s = Infinity;
+    for (let b = 0; b < per; b++) {
+      v = (v << 1) | (bits[j * per + b] ^ lay.mask[j * per + b]);
+      if (opt.sure) s = Math.min(s, opt.sure[j * per + b]);
+    }
     words[j % lay.words].push(v);
+    sure[j % lay.words].push(s);
   }
+  const ns = RS_N - lay.k;
+  const spare = Math.ceil(SPARE_CHECK_BITS / per);
+  const unsure = opt.unsure ?? 0.12;
   const data: number[] = [];
   let err = 0;
-  for (const w of words) {
-    const d = rs.dec(w, maxErr);
+  let erased = 0;
+  for (let w = 0; w < words.length; w++) {
+    let d = rs.dec(words[w], maxErr);
+    if (!d && opt.sure) {
+      // The unsure digits, when there are few enough to leave the spare checks.
+      const order: number[] = [];
+      for (let p = 0; p < sure[w].length; p++) if (sure[w][p] < unsure) order.push(p);
+      if (order.length && order.length <= ns - spare) {
+        d = rs.dec(words[w], Math.min(maxErr, Math.floor((ns - spare - order.length) / 2)), order);
+        if (d) erased += order.length;
+      }
+    }
     if (!d) return null;
     data.push(...d.data);
     err += d.err;
   }
-  return { data, err };
+  return erased ? { data, err, erased } : { data, err };
 }
 
 const slotsFor = new Map<RingLayout, { x: number; y: number }[]>();
