@@ -1,0 +1,238 @@
+// How often a design reads, before it is printed: render it for some values,
+// photograph each picture with the simulated camera under a range of faults,
+// scan the shots, and count the reads, the wrong reads and the time a scan
+// takes.
+
+import { EVERYDAY, seeded, shoot, type Shot } from './camera.js';
+import { render, scanDesign, type Design } from './design.js';
+import { dataBits, layoutCode } from './layout.js';
+import { bitsToDigits, crcBits, type CheckBits } from './payload.js';
+import { rasterize } from './raster.js';
+
+/** What can go wrong with a picture, each swept from mild to harsh. */
+export type Fault = 'tilt' | 'blur' | 'size' | 'light' | 'contrast' | 'noise' | 'glare' | 'dim';
+
+export const FAULTS: readonly Fault[] = ['tilt', 'blur', 'size', 'light', 'contrast', 'noise', 'glare', 'dim'];
+
+/** Names of the default levels, mildest first. */
+export const LEVEL_NAMES = ['mild', 'everyday', 'hard', 'harsh'] as const;
+
+/**
+ * Each fault's levels, mildest first: tilt in radians off square, blur in
+ * frame pixels, size as the band's width across the frame, light as how much
+ * brighter one side is, contrast left of the print's, noise in grey levels,
+ * glare as how near white its spot gets, dim as how much exposure is lost.
+ */
+export const FAULT_LEVELS: Readonly<Record<Fault, readonly number[]>> = {
+  tilt: [0.25, 0.45, 0.6, 0.75],
+  blur: [1.5, 2.2, 3.2, 4.2],
+  size: [0.5, 0.38, 0.27, 0.19],
+  light: [0.3, 0.5, 0.7, 0.9],
+  contrast: [0.6, 0.45, 0.3, 0.2],
+  noise: [12, 24, 40, 60],
+  glare: [0.4, 0.6, 0.8, 0.95],
+  dim: [0.4, 0.6, 0.75, 0.9],
+};
+
+/** The band's width across the frame in the baseline shot. */
+export const BASE_SIZE = 0.7;
+
+export interface CheckOptions<T> {
+  /** Values to draw; random ones (`samples` of them) unless given. */
+  values?: T[];
+  /** How many random values to draw when `values` isn't given; 2 unless given. */
+  samples?: number;
+  /** Shots per fault and level (spins, slants and grain varied); 3 unless given. */
+  shots?: number;
+  /** The faults to try; all unless given. */
+  faults?: Fault[];
+  /** Levels to use in place of the defaults, mildest first. */
+  levels?: Partial<Record<Fault, number[]>>;
+  /** The everyday shot each fault is added to; EVERYDAY with the band BASE_SIZE across the frame unless given. */
+  baseline?: Partial<Shot>;
+  /** The band's width across the frame in the baseline; BASE_SIZE unless given. */
+  size?: number;
+  /** The frame's pixels across; 400 unless given. */
+  frame?: number;
+  /** Scan as a camera frame does, trying only the likeliest fits (the default), or false for the full search. */
+  quick?: boolean;
+  /** The same seed gives the same shots; 1 unless given. */
+  seed?: number;
+}
+
+/** One fault at one level (or the baseline, with fault 'none'). */
+export interface CheckRow {
+  fault: Fault | 'none';
+  /** The level's index, mildest 0. */
+  level: number;
+  /** The fault's setting at this level. */
+  value: number;
+  shots: number;
+  /** Shots that read the value drawn. */
+  reads: number;
+  /** Shots that read a different value: these should never happen. */
+  wrong: number;
+  /** Reads that needed unsure digits treated as erasures. */
+  erased: number;
+  /** Digits fixed per read, on average (0 with no reads). */
+  err: number;
+  /** Milliseconds a scan took, on average. */
+  ms: number;
+}
+
+export interface CheckReport {
+  /** Data bits the design carries. */
+  bits: number;
+  frame: number;
+  quick: boolean;
+  /** The shot every fault is added to, and its row. */
+  baseline: Shot;
+  base: CheckRow;
+  rows: CheckRow[];
+  /** All shots, reads and wrong reads, the baseline's included. */
+  shots: number;
+  reads: number;
+  wrong: number;
+  /** reads / shots. */
+  rate: number;
+  /** Milliseconds a scan took, on average. */
+  ms: number;
+  /**
+   * The fault that hurts most: the lowest read rate over its levels (ties go
+   * to the one failing at milder levels, then to the one whose reads needed
+   * more fixing); null if every shot read.
+   */
+  worst: { fault: Fault; rate: number } | null;
+  /** Every fault's read rate over its levels, worst first. */
+  ranked: { fault: Fault; rate: number }[];
+}
+
+const now: () => number = (() => {
+  const p = (globalThis as { performance?: { now(): number } }).performance;
+  return p ? () => p.now() : () => Date.now();
+})();
+
+/** Random values for a design: random value bits, framed as the package's payloads frame them, that its payload accepts. */
+function sampleValues<T>(design: Design<T>, count: number, rnd: () => number): T[] {
+  const lay = design.layout;
+  const code = layoutCode(lay);
+  const k = code.k * lay.words;
+  const randomDigits = () => Array.from({ length: k }, () => Math.floor(rnd() * (1 << code.symbol)));
+  const p = design.payload;
+  if (!p) return Array.from({ length: count }, () => randomDigits() as unknown as T);
+  const total = dataBits(lay);
+  const check = total - p.bits;
+  const out: T[] = [];
+  for (let tries = 0; out.length < count && tries < 200 * count; tries++) {
+    let data = randomDigits();
+    // Random bits; every other try with some leading zeros (a shorter text) or the bits past whole bytes zero.
+    const bits: number[] = Array.from({ length: p.bits }, () => (rnd() < 0.5 ? 1 : 0));
+    if (tries % 3 === 1) bits.fill(0, 0, Math.floor(rnd() * (p.bits / 2)));
+    if (tries % 3 === 2) bits.fill(0, p.bits - (p.bits % 8));
+    try {
+      data = bitsToDigits(check ? bits.concat(crcBits(bits, check as Exclude<CheckBits, 0>)) : bits, code.symbol);
+    } catch {
+      // Not framed as the package's payloads are: random digits it is.
+    }
+    const v = p.accept(data);
+    if (v !== null) out.push(v);
+  }
+  if (out.length < count) throw new RangeError('could not make sample values for this payload; pass `values`');
+  return out;
+}
+
+const same = (a: number[], b: number[]) => a.length === b.length && a.every((v, i) => v === b[i]);
+
+/**
+ * How often `design` reads through a phone camera. Renders it for sample
+ * values, shoots each under every fault at every level on top of an everyday
+ * shot, and scans the shots. The report is plain JSON.
+ */
+export function check<T>(design: Design<T>, opt: CheckOptions<T> = {}): CheckReport {
+  const rnd = seeded(opt.seed ?? 1);
+  const values = opt.values ?? sampleValues(design, opt.samples ?? 2, rnd);
+  if (!values.length) throw new RangeError('no values to check');
+  const digits = (v: T) => (design.payload ? design.payload.encode(v) : (v as unknown as number[]));
+  const frame = Math.round(opt.frame ?? 400);
+  const quick = opt.quick ?? true;
+  const shots = Math.max(1, Math.round(opt.shots ?? 3));
+  const faults = opt.faults ?? [...FAULTS];
+  const drawings = values.map((v) => render(design, v));
+  const extent = drawings[0].extent;
+  // The band's width across the frame, as the picture's share of it.
+  const framed = (band: number) => (band * extent) / design.anchor.outer;
+  const baseline: Shot = { ...EVERYDAY, size: framed(opt.size ?? BASE_SIZE), ...opt.baseline };
+  // Enough source pixels for the largest the picture gets in the frame.
+  const pictures = drawings.map((d) => rasterize(d, { size: Math.round(1.5 * frame) }));
+  const want = values.map(digits);
+
+  const run = (fault: Fault | 'none', level: number, value: number, set: (s: Shot) => void): CheckRow => {
+    const row: CheckRow = { fault, level, value, shots: 0, reads: 0, wrong: 0, erased: 0, err: 0, ms: 0 };
+    for (let i = 0; i < shots; i++) {
+      const which = Math.floor(rnd() * values.length);
+      const shot: Shot = { ...baseline, spin: rnd() * 2 * Math.PI, turn: rnd() * 2 * Math.PI };
+      set(shot);
+      const img = shoot(pictures[which], shot, { size: frame, seed: Math.floor(rnd() * 0x7fffffff) + 1 });
+      const t = now();
+      const s = scanDesign(img, design, { quick });
+      row.ms += now() - t;
+      row.shots++;
+      if (!s.read) continue;
+      if (!same(digits(s.read.value), want[which])) {
+        row.wrong++;
+        continue;
+      }
+      row.reads++;
+      row.err += s.read.err;
+      if (s.read.erased) row.erased++;
+    }
+    row.err = row.reads ? row.err / row.reads : 0;
+    row.ms /= row.shots;
+    return row;
+  };
+
+  const base = run('none', 0, 0, () => {});
+  const rows: CheckRow[] = [];
+  for (const fault of faults) {
+    const levels = opt.levels?.[fault] ?? FAULT_LEVELS[fault];
+    levels.forEach((value, level) =>
+      rows.push(
+        run(fault, level, value, (s) => {
+          if (fault === 'size') s.size = framed(value);
+          else s[fault] = value;
+        }),
+      ),
+    );
+  }
+
+  const all = [base, ...rows];
+  const total = all.reduce((n, r) => n + r.shots, 0);
+  const reads = all.reduce((n, r) => n + r.reads, 0);
+  // Lowest read rate first; then the fault that fails at milder levels; then the one whose reads needed more fixing.
+  const ranked = faults
+    .map((fault) => {
+      const mine = rows.filter((r) => r.fault === fault);
+      const n = mine.reduce((s, r) => s + r.shots, 0);
+      const got = mine.reduce((s, r) => s + r.reads, 0);
+      const soon = mine.reduce((s, r) => s + (1 - r.reads / r.shots) * (mine.length - r.level), 0);
+      const err = got ? mine.reduce((s, r) => s + r.err * r.reads, 0) / got : 0;
+      return { fault, rate: n ? got / n : 1, soon, err };
+    })
+    .sort((a, b) => a.rate - b.rate || b.soon - a.soon || b.err - a.err);
+  const worst = ranked.length && ranked[0].rate < 1 ? { fault: ranked[0].fault, rate: ranked[0].rate } : null;
+  return {
+    bits: design.payload ? design.payload.bits : dataBits(design.layout),
+    frame,
+    quick,
+    baseline,
+    base,
+    rows,
+    shots: total,
+    reads,
+    wrong: all.reduce((n, r) => n + r.wrong, 0),
+    rate: reads / total,
+    ms: all.reduce((s, r) => s + r.ms * r.shots, 0) / total,
+    worst,
+    ranked: ranked.map(({ fault, rate }) => ({ fault, rate })),
+  };
+}

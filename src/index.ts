@@ -11,6 +11,7 @@
 // - svg, canvas: draw those shapes as an SVG document or onto a 2D canvas.
 // - raster: draw them as pixels with no canvas, every SVG path command included.
 // - camera: a phone's picture of a printed code (slant, blur, light, grain, glare), to test designs.
+// - check: how often a design reads through that camera, fault by fault, before it is printed.
 //
 // It knows nothing of what a code means or how it looks beyond the anchor and
 // the bubbles: the payload (accept) and the art are yours.
@@ -59,3 +60,4 @@ export { drawCanvas, type CanvasDrawOptions, type CanvasLike } from './canvas.js
 export { flattenPath, type Polygon } from './path.js';
 export { rasterize, type RasterOptions } from './raster.js';
 export { EVERYDAY, seeded, shoot, STILL, type ShootOptions, type Shot } from './camera.js';
+export { BASE_SIZE, check, FAULT_LEVELS, FAULTS, LEVEL_NAMES, type CheckOptions, type CheckReport, type CheckRow, type Fault } from './check.js';
