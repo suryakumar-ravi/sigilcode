@@ -7,6 +7,7 @@
 // - layout: rings of slots, interleaved words of 4- or 8-bit digits, mask; a slot's bit by size (big 1, small 0) or tone (dark 1, light 0).
 // - payload: numbers, bytes and text as data digits, with an optional CRC; each gives the scanner its accept.
 // - scan: finds the anchor (a dark band round a light middle), fits it at a slant, reads the slots.
+// - design: layout + anchor + art + payload; render(design, value) gives plain shapes.
 // - svg: path pieces for drawing the art.
 //
 // It knows nothing of what a code means or how it looks beyond the anchor and
@@ -30,4 +31,25 @@ export {
   type PayloadOptions,
 } from './payload.js';
 export { scanRing, type Pixels, type RingAnchor, type RingScan, type RingScanOptions } from './scan.js';
+export {
+  BAND_GAP,
+  INK_MAX,
+  LIGHT_MIN,
+  luma,
+  plainArt,
+  render,
+  scanDesign,
+  type AnnulusShape,
+  type Art,
+  type ArtContext,
+  type CircleShape,
+  type Clip,
+  type Design,
+  type DotSpec,
+  type Drawing,
+  type PathShape,
+  type RectShape,
+  type Shape,
+  type ShapeRole,
+} from './design.js';
 export { circlePath, ellipsePath } from './svg.js';
