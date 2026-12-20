@@ -62,6 +62,7 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "site": "npm run build && node scripts/site.mjs",
+    "smoke": "node scripts/smoke.mjs",
     "prepublishOnly": "npm run typecheck && npm test && npm run build"
   },
   "devDependencies": {
