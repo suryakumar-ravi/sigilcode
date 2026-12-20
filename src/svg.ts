@@ -1,5 +1,8 @@
-// SVG path pieces for drawing a ring code's art. Paths, not elements,
-// so many like shapes can be merged into one path and drawn in one go.
+// SVG for drawing a ring code: path pieces (paths, not elements, so many
+// like shapes can be merged into one path and drawn in one go) and a whole
+// rendered drawing as an SVG document.
+
+import type { Clip, Drawing, Shape } from './design.js';
 
 const f4 = (v: number) => (+v).toFixed(4);
 
@@ -14,3 +17,49 @@ export const ellipsePath = (cx: number, cy: number, rx: number, ry: number, deg:
   const dy = rx * Math.sin(t);
   return `M${f4(cx - dx)} ${f4(cy - dy)}A${f4(rx)} ${f4(ry)} ${deg} 1 0 ${f4(cx + dx)} ${f4(cy + dy)}A${f4(rx)} ${f4(ry)} ${deg} 1 0 ${f4(cx - dx)} ${f4(cy - dy)}z`;
 };
+
+
+/** A number for SVG: at most four decimals, no trailing zeros. */
+const num = (v: number): string => String(Math.round(v * 1e4) / 1e4);
+
+const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+
+/** A drawing as an SVG document `size` px square (the drawing's own units unless given). */
+export function toSvg(drawing: Drawing, opt: { size?: number; title?: string } = {}): string {
+  const e = drawing.extent;
+  const clips = new Map<string, string>();
+  const defs: string[] = [];
+  const clipId = (c: Clip) => {
+    const key = `${c.x ?? 0},${c.y ?? 0},${c.r},${c.inside}`;
+    let id = clips.get(key);
+    if (!id) {
+      id = `c${clips.size}`;
+      clips.set(key, id);
+      const circle = circlePath(c.x ?? 0, c.y ?? 0, c.r);
+      defs.push(
+        c.inside
+          ? `<clipPath id="${id}"><path d="${circle}"/></clipPath>`
+          : `<clipPath id="${id}"><path clip-rule="evenodd" d="M${num(-2 * e)} ${num(-2 * e)}h${num(4 * e)}v${num(4 * e)}h${num(-4 * e)}z${circle}"/></clipPath>`,
+      );
+    }
+    return id;
+  };
+  const body = drawing.shapes.map((s: Shape) => {
+    const fill = `fill="${esc(s.fill)}"`;
+    const clip = s.clip ? ` clip-path="url(#${clipId(s.clip)})"` : '';
+    switch (s.kind) {
+      case 'rect':
+        return `<rect x="${num(s.x)}" y="${num(s.y)}" width="${num(s.w)}" height="${num(s.h)}" ${fill}${clip}/>`;
+      case 'circle':
+        return `<circle cx="${num(s.x)}" cy="${num(s.y)}" r="${num(s.r)}" ${fill}${clip}/>`;
+      case 'annulus':
+        return `<path fill-rule="evenodd" d="${circlePath(0, 0, s.r1)}${circlePath(0, 0, s.r0)}" ${fill}${clip}/>`;
+      case 'path':
+        return `<path d="${esc(s.d)}" ${fill}${clip}/>`;
+    }
+  });
+  const size = opt.size ?? 2 * e;
+  const title = opt.title ? `<title>${esc(opt.title)}</title>` : '';
+  const defsOut = defs.length ? `<defs>${defs.join('')}</defs>` : '';
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${num(-e)} ${num(-e)} ${num(2 * e)} ${num(2 * e)}" width="${num(size)}" height="${num(size)}">${title}${defsOut}${body.join('')}</svg>`;
+}
