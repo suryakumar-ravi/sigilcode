@@ -2,14 +2,14 @@
 // slot one bit. Ring slot counts that share no common turn let the pattern
 // alone say which way is up, so the code needs no orientation mark.
 
-import { reedSolomon, RS_N } from './rs.js';
+import { reedSolomon, RS_N, type ReedSolomon, type SymbolBits } from './rs.js';
 
 /**
  * A ring code: rings of slots, the two bubble sizes, and the Reed-Solomon
  * words they hold. Distances are in units of the anchor's inner edge (1).
- * With more than one word, digit j of the slots (four slots each, ring by
- * ring) is word j % words's, so a smudge spoils one digit of each word rather
- * than many of one.
+ * Each digit takes `symbol` slots in a row (four unless given), ring by ring.
+ * With more than one word, digit j of the slots is word j % words's, so a
+ * smudge spoils one digit of each word rather than many of one.
  */
 export interface RingLayout {
   rings: readonly { r: number; n: number }[];
@@ -18,17 +18,37 @@ export interface RingLayout {
   /** A 0-bit's bubble radius. */
   small: number;
   words: number;
-  /** Data digits in each 15-digit word. */
+  /** Data digits in each word. */
   k: number;
+  /** Digits in each word: 15 unless given; at most 15 for four-bit digits, 255 for bytes. */
+  n?: number;
+  /** Bits in each digit: 4 (the default) or 8, for Reed-Solomon over bytes. */
+  symbol?: SymbolBits;
   /** XORed over the bits, one per slot, so no code looks too regular. */
   mask: readonly number[];
 }
 
-/** Slots in a layout; must be 60 × words. */
+/** Slots in a layout: its rings' slot counts, which must add up to n × words × symbol. */
 export const slotCount = (lay: RingLayout): number => lay.rings.reduce((s, g) => s + g.n, 0);
 
 /** Data digits a layout holds. */
 export const dataDigits = (lay: RingLayout): number => lay.k * lay.words;
+
+/** Data bits a layout holds. */
+export const dataBits = (lay: RingLayout): number => dataDigits(lay) * (lay.symbol ?? 4);
+
+const codeFor = new WeakMap<RingLayout, ReedSolomon>();
+
+/** The layout's Reed-Solomon code, after checking its rings hold its words exactly. */
+export function layoutCode(lay: RingLayout): ReedSolomon {
+  let rs = codeFor.get(lay);
+  if (rs) return rs;
+  rs = reedSolomon(lay.k, { n: lay.n ?? RS_N, symbol: lay.symbol ?? 4 });
+  const want = rs.n * lay.words * rs.symbol;
+  if (slotCount(lay) !== want) throw new RangeError(`the layout's rings hold ${slotCount(lay)} slots, not the ${want} its words need`);
+  codeFor.set(lay, rs);
+  return rs;
+}
 
 /** A steady pseudo-random number in [0, 1) for each integer: jitter, masks and decoration that must come out the same everywhere. */
 export function hash01(i: number): number {
@@ -41,13 +61,14 @@ export function hash01(i: number): number {
 
 /** The layout's slots, 1 (big) or 0 (small), ring by ring, for its data digits. */
 export function layBits(lay: RingLayout, data: number[]): number[] {
-  const rs = reedSolomon(lay.k);
+  const rs = layoutCode(lay);
+  const per = rs.symbol;
   const words: number[][] = [];
   for (let w = 0; w < lay.words; w++) words.push(rs.enc(data.slice(w * lay.k, (w + 1) * lay.k)));
   const b: number[] = [];
-  for (let j = 0; j < RS_N * lay.words; j++) {
+  for (let j = 0; j < rs.n * lay.words; j++) {
     const v = words[j % lay.words][Math.floor(j / lay.words)];
-    for (let i = 3; i >= 0; i--) b.push((v >> i) & 1);
+    for (let i = per - 1; i >= 0; i--) b.push((v >> i) & 1);
   }
   return b.map((v, i) => v ^ lay.mask[i]);
 }
@@ -82,11 +103,11 @@ export function layRead(
   maxErr: number,
   opt: LayReadOptions = {},
 ): { data: number[]; err: number; erased?: number } | null {
-  const rs = reedSolomon(lay.k);
-  const per = 4;
+  const rs = layoutCode(lay);
+  const per = rs.symbol;
   const words: number[][] = Array.from({ length: lay.words }, () => []);
   const sure: number[][] = Array.from({ length: lay.words }, () => []);
-  for (let j = 0; j < RS_N * lay.words; j++) {
+  for (let j = 0; j < rs.n * lay.words; j++) {
     let v = 0;
     let s = Infinity;
     for (let b = 0; b < per; b++) {
@@ -96,7 +117,7 @@ export function layRead(
     words[j % lay.words].push(v);
     sure[j % lay.words].push(s);
   }
-  const ns = RS_N - lay.k;
+  const ns = rs.n - lay.k;
   const spare = Math.ceil(SPARE_CHECK_BITS / per);
   const unsure = opt.unsure ?? 0.12;
   const data: number[] = [];
