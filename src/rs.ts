@@ -80,7 +80,10 @@ function make(F: Field, n: number, k: number): ReedSolomon {
     }
     gen = g;
   }
+  const top = 1 << F.m;
   const enc = (d: number[]): number[] => {
+    if (d.length !== k) throw new RangeError(`a word holds ${k} data digits, not ${d.length}`);
+    for (const v of d) if (!Number.isInteger(v) || v < 0 || v >= top) throw new RangeError(`${v} is not a ${F.m}-bit digit`);
     const m = d.concat(new Array<number>(ns).fill(0));
     for (let i = 0; i < k; i++) {
       const c = m[i];
@@ -102,6 +105,8 @@ function make(F: Field, n: number, k: number): ReedSolomon {
   };
   const dec = (msg: number[], maxErr: number, erasures: readonly number[] = []): { data: number[]; err: number } | null => {
     if (msg.length !== n) return null;
+    // Digits that can't be in a word: nothing to decode.
+    for (const v of msg) if (!Number.isInteger(v) || v < 0 || v >= top) return null;
     const S = syndromes(msg);
     if (S.every((v) => !v)) return { data: msg.slice(0, k), err: 0 };
     const er = [...new Set(erasures)].filter((p) => p >= 0 && p < n);

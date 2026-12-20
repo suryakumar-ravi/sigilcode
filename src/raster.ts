@@ -104,6 +104,7 @@ function polygonCover(polys: [number, number][][], px: (x: number, y: number) =>
 /** Draws `drawing` as a square picture, its extent filling the frame. */
 export function rasterize(drawing: Drawing, opt: RasterOptions = {}): Pixels {
   const S = Math.round(opt.size ?? 400);
+  if (!(S >= 1)) throw new RangeError(`a picture must be at least 1 px across, not ${opt.size}`);
   const rows = Math.max(1, Math.round(opt.rows ?? 4));
   const e = drawing.extent;
   const k = S / (2 * e);

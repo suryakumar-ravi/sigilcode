@@ -53,6 +53,17 @@ export function squareOutlines(a: SquareAnchor): { inner: RoundedSquare; outer: 
   return { inner: { h: 1, c: k }, outer: { h: a.outer, c: k + a.outer - 1 }, clear: { h: a.clear, c: k * a.clear } };
 }
 
+/** Checks an anchor's sizes, throwing a RangeError for one that can't be drawn or found. */
+export function checkAnchor(a: Anchor): void {
+  if (a.shape === 'square') {
+    squareOutlines(a);
+    return;
+  }
+  if (a.shape !== undefined && a.shape !== 'circle') throw new RangeError(`"${String(a.shape)}" is not an anchor shape: use 'circle' or 'square'`);
+  if (!(a.outer > 1)) throw new RangeError(`a round anchor's outer edge must be past its inner edge (1), not ${a.outer}`);
+  if (!(a.clear >= 0 && a.clear < 1)) throw new RangeError(`a round anchor's clear middle must be 0 to 1, not ${a.clear}`);
+}
+
 /** How far a rounded square reaches from its centre: to the middle of a corner. */
 export const squareReach = ({ h, c }: RoundedSquare): number => (h - c) * Math.SQRT2 + c;
 

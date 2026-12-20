@@ -8,7 +8,7 @@
 // Then it samples every slot at each turn and hands the bits to the layout's
 // Reed-Solomon words.
 
-import { anchoredLayout, squareOutlines, type Anchor, type RingAnchor } from './anchor.js';
+import { anchoredLayout, checkAnchor, squareOutlines, type Anchor, type RingAnchor } from './anchor.js';
 import { BIT_THRESHOLD, layRead, type RingLayout } from './layout.js';
 
 export type { Anchor, RingAnchor, SquareAnchor } from './anchor.js';
@@ -31,6 +31,13 @@ export interface RingScanOptions {
    * false.
    */
   erasures?: boolean;
+}
+
+/** Checks a picture's shape: whole, non-negative sizes and four bytes for every pixel. */
+export function checkPixels(img: Pixels): void {
+  const { width: w, height: h } = img;
+  if (!Number.isInteger(w) || !Number.isInteger(h) || w < 0 || h < 0) throw new RangeError(`a picture's width and height must be whole numbers from 0, not ${w}×${h}`);
+  if (!img.data || img.data.length < w * h * 4) throw new RangeError(`a ${w}×${h} picture needs ${w * h * 4} RGBA bytes, not ${img.data?.length ?? 0}`);
 }
 
 /**
@@ -71,7 +78,9 @@ export function scanRing<T>(
   accept: (data: number[]) => T | null,
   opt: RingScanOptions = {},
 ): RingScan<T> {
-  // A square anchor: its outlines (checked), and its slots' bits under their second mask.
+  checkPixels(img);
+  checkAnchor(anchor);
+  // A square anchor: its outlines, and its slots' bits under their second mask.
   const square = anchor.shape === 'square' ? squareOutlines(anchor) : null;
   const read = anchoredLayout(lay, anchor);
   const W = img.width;

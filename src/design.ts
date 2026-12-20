@@ -4,7 +4,7 @@
 // colours checked for contrast; the art's decoration is clipped to outside
 // the band or inside the clear middle, so it can't reach the slots.
 
-import { anchoredLayout, squareOutlines, type Anchor } from './anchor.js';
+import { anchoredLayout, checkAnchor, squareOutlines, type Anchor } from './anchor.js';
 import { layBits, ringSlots, type RingLayout } from './layout.js';
 import type { Payload } from './payload.js';
 import { scanRing, type Pixels, type RingScan, type RingScanOptions } from './scan.js';
@@ -177,6 +177,7 @@ function colours(art: Art): { paper: string; ink: string; light: string | null }
 /** The code for `value` as shapes: paper, outside decoration, band, clear middle and its decoration, then the dots. */
 export function render<T>(design: Design<T>, value: T): Drawing {
   const { layout: lay, anchor } = design;
+  checkAnchor(anchor);
   const art = design.art ?? plainArt;
   const { paper, ink, light } = colours(art);
   const data = design.payload ? design.payload.encode(value) : (value as unknown as number[]);

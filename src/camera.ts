@@ -4,7 +4,7 @@
 // light. Flat drawings read far better than real photographs; pictures taken
 // through this read about as well as real ones.
 
-import type { Pixels } from './scan.js';
+import { checkPixels, type Pixels } from './scan.js';
 
 /** How a picture is taken. Every fault is off at 0 (contrast: at 1). */
 export interface Shot {
@@ -67,7 +67,9 @@ export function seeded(seed: number): () => number {
  */
 export function shoot(img: Pixels, shot: Partial<Shot>, opt: ShootOptions = {}): Pixels {
   const t = { ...STILL, ...shot };
+  checkPixels(img);
   const N = Math.round(opt.size ?? 400);
+  if (!(N >= 1)) throw new RangeError(`a frame must be at least 1 px across, not ${opt.size}`);
   const W = img.width;
   const H = img.height;
   const src = img.data;

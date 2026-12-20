@@ -79,6 +79,7 @@ export function hash01(i: number): number {
 /** The layout's slots, 1 (big) or 0 (small), ring by ring, for its data digits. */
 export function layBits(lay: RingLayout, data: number[]): number[] {
   const rs = layoutCode(lay);
+  if (data.length !== lay.k * lay.words) throw new RangeError(`this layout holds ${lay.k * lay.words} data digits, not ${data.length}`);
   const per = rs.symbol;
   const words: number[][] = [];
   for (let w = 0; w < lay.words; w++) words.push(rs.enc(data.slice(w * lay.k, (w + 1) * lay.k)));
