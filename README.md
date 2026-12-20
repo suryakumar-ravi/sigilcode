@@ -5,8 +5,9 @@
 - Plain TypeScript, no dependencies. It runs in browsers, Node, React Native and workers.
 - Reads codes seen at a slant, blurred, unevenly lit or on a dark background, and is tested against real phone cameras.
 - Fixes damaged reads with Reed-Solomon over four-bit digits or bytes. Slots the scanner isn't sure of are treated as erasures, which lets a word fix more damage.
+- Checks a design before you print it: `check` photographs it with a simulated phone camera under tilt, blur, glare, dim light and more, and reports how often it reads.
 
-> **Status: 0.2, early.** Only round codes are supported so far: a dark ring with dots inside it. The API may change before 1.0. Codes made with 0.1 still encode and read exactly as before.
+> **Status: 0.3, early.** Only round codes are supported so far: a dark ring with dots inside it. The API may change before 1.0. Codes made with 0.1 still encode and read exactly as before.
 
 ## How a code is made
 
@@ -181,6 +182,98 @@ A read is `{ value, err }`, where `err` counts the digits fixed, plus `erased` w
 
 Lower down, `reedSolomon(k, { n, symbol })` gives the RS(n, k) code, whose `dec(word, maxErr, erasures)` fixes `e` errors and `f` erasures whenever 2e + f ≤ n − k; `layBits` and `layRead` move between data digits and slot bits.
 
+## Checking a design
+
+Before you print a design, `check` tells you how often it reads. It renders the design for a few values, photographs each picture with a simulated phone camera under a range of faults, scans every shot and counts the reads.
+
+```ts
+import { check, formatCheck } from 'sigilcode';
+
+const report = check(design); // 99 shots: a few seconds in Node
+console.log(formatCheck(report));
+if (report.wrong) throw new Error('this design misreads');
+```
+
+For the quick start's design, plain black on white, it prints:
+
+```
+99 shots in a 400 px frame, quick scan, 11.6 ms each; 0 wrong reads.
+          mild  everyday  hard  harsh  settings
+baseline  3/3
+tilt      3/3   3/3       3/3   3/3    14° 26° 34° 43°
+blur      3/3   3/3       3/3   0/3    1.5px 2.2px 3.2px 4.2px
+size      3/3   3/3       3/3   3/3    50% 38% 27% 19%
+light     3/3   3/3       3/3   3/3    ±30% ±50% ±70% ±90%
+contrast  3/3   3/3       3/3   3/3    60% 45% 30% 20%
+noise     3/3   3/3       3/3   3/3    12 24 40 60
+glare     3/3   3/3       3/3   0/3    40% 60% 80% 95%
+dim       3/3   3/3       3/3   3/3    40% 60% 75% 90%
+Reads well: 100% at mild and everyday levels, 94% overall; hurt most by glare (75% read).
+```
+
+The same layout with smaller dots (`big: 0.03, small: 0.016`), in grey-brown ink on cream paper (`ink: '#7a7068', paper: '#e8e0d0'`), reads far less often:
+
+```
+          mild  everyday  hard  harsh  settings
+baseline  3/3
+tilt      3/3   3/3       3/3   1/3    14° 26° 34° 43°
+blur      3/3   0/3       0/3   0/3    1.5px 2.2px 3.2px 4.2px
+size      0/3   0/3       0/3   0/3    50% 38% 27% 19%
+light     3/3   3/3       3/3   3/3    ±30% ±50% ±70% ±90%
+contrast  3/3   0/3       0/3   0/3    60% 45% 30% 20%
+noise     3/3   3/3       3/3   3/3    12 24 40 60
+glare     0/3   0/3       0/3   0/3    40% 60% 80% 95%
+dim       3/3   0/3       0/3   0/3    40% 60% 75% 90%
+Reads poorly: 59% at mild and everyday levels, 46% overall; hurt most by size (0% read).
+```
+
+Each cell is reads out of shots. A `!` after a cell marks a wrong read: a value other than the one drawn. A wrong read should never happen. If one does, the design needs a payload check (`check: 8` or more) or more check digits.
+
+### Faults
+
+Every shot starts from an everyday picture (`EVERYDAY`): the band 70% of the way across a 400 px frame, 1 px of blur, one side 20% brighter than the other, 80% contrast, a little grain, and the code turned at random. Each fault replaces one of those settings, at four levels.
+
+| Fault | What happens | Setting |
+|---|---|---|
+| `tilt` | The phone leans off square: the code is foreshortened, and its far side is smaller. | Angle off square |
+| `blur` | Out of focus or shaken. | Blur's radius (sigma) in frame pixels |
+| `size` | The code is far away, small in the frame. | The band's width as a share of the frame's |
+| `light` | Light falls unevenly: one side brighter, the other darker. | How much brighter or darker the edges are |
+| `contrast` | Washed out: ink and paper drift towards grey. | Contrast left |
+| `noise` | Sensor grain. | Grain strength in grey levels (of 255) |
+| `glare` | A bright, soft spot of light over part of the code. | How close to white its centre gets |
+| `dim` | Too little light: a darker picture, with more grain and the shake of a longer exposure. | Light lost |
+
+The levels are `mild` (a good photo), `everyday` (what a phone held in a hand usually gets), `hard` (careless, or poor light) and `harsh` (past what most people would try). A design ready to print reads every mild and everyday shot. The verdict line gives that rate, the overall rate and the fault that hurts most: the lowest read rate, with ties going to the fault that starts failing at a milder level.
+
+### Options and the report
+
+| Option | Meaning |
+|---|---|
+| `values` | Values to draw. Without them, `samples` (2) random values that the payload accepts. |
+| `shots` | Shots per fault and level, 3 unless given. Each shot has its own random spin, slant direction and grain. |
+| `faults`, `levels` | The faults to try, and levels in place of `FAULT_LEVELS`, mildest first. |
+| `baseline`, `size` | Changes to the everyday shot, and the band's width across the frame (0.7). |
+| `frame` | The frame's width in pixels, 400 unless given. |
+| `quick` | `true` (the default) scans as a camera frame is scanned. `false` runs the full search, about 20 times slower. |
+| `seed` | The same seed gives the same shots, and so the same report apart from timings. |
+
+The report is plain JSON. `base` and each of `rows` give a fault, a level, its setting (`value`), `shots`, `reads`, `wrong`, `erased` (reads that needed erasures), `err` (digits fixed per read) and `ms` (time per scan). The totals are `shots`, `reads`, `wrong`, `rate` and `ms`. `worst` is the fault that hurts most, and `ranked` lists every fault's read rate, worst first.
+
+### The camera on its own
+
+`rasterize(drawing, { size })` draws a rendered design as RGBA pixels with no canvas. It handles every shape and clip, and full SVG path data. `shoot(pixels, shot, { size, seed })` photographs those pixels. `shot` sets `size` (the picture's share of the frame), `tilt`, `turn` (the direction of the tilt), `spin`, `blur`, `light`, `contrast`, `noise`, `glare` and `dim`. Faults left out are off; `STILL` is a picture with no faults. Use the two to test scanning in your own way:
+
+```ts
+import { EVERYDAY, rasterize, render, scanDesign, shoot } from 'sigilcode';
+
+const picture = rasterize(render(design, 123456789), { size: 600 });
+const photo = shoot(picture, { ...EVERYDAY, tilt: 0.4, glare: 0.5 }, { size: 400, seed: 7 });
+console.log(scanDesign(photo, design, { quick: true }).read);
+```
+
+The camera is a model. It was tuned until its pictures read about as well as real phone photos do. It doesn't model depth of field, motion in one direction, colour casts or moiré, so test a printed code with a real phone before you print many.
+
 ## Limits
 
 - **Only your own scanner reads these codes.** Ship the scanner in your app or web page.
@@ -191,7 +284,6 @@ Lower down, `reedSolomon(k, { n, symbol })` gives the RS(n, k) code, whose `dec(
 
 ## Roadmap
 
-- A `check(design)` that reports how often a design reads under simulated tilt, blur, glare and dim light.
 - More anchor shapes, starting with a rounded square.
 - A web playground for designing codes.
 
