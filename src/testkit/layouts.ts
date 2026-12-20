@@ -1,7 +1,7 @@
 // Layouts the tests share. Test-only; not part of the package.
 
 import { hash01, type RingLayout } from '../layout.js';
-import type { RingAnchor } from '../scan.js';
+import type { RingAnchor, SquareAnchor } from '../anchor.js';
 
 export const maskOf = (n: number, seed: number): number[] => Array.from({ length: n }, (_, i) => (hash01(seed + i) < 0.5 ? 1 : 0));
 
@@ -20,6 +20,9 @@ export const ONE_WORD: RingLayout = {
 };
 
 export const BAND: RingAnchor = { outer: 1.25, clear: 0.3 };
+
+/** A rounded-square band as wide as BAND, its clear middle's corners short of BYTES's inner ring. */
+export const SQUARE: SquareAnchor = { shape: 'square', outer: 1.25, clear: 0.25 };
 
 export const hexDigits = (d: number[]): string => d.map((v) => v.toString(16)).join('');
 
