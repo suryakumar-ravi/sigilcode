@@ -5,6 +5,7 @@
 //
 // - rs: Reed-Solomon RS(n, k) over GF(16) or GF(256), fixing errors and erasures.
 // - layout: rings of slots, interleaved words of 4- or 8-bit digits, mask; a slot's bit is a big (1) or small (0) bubble.
+// - payload: numbers, bytes and text as data digits, with an optional CRC; each gives the scanner its accept.
 // - scan: finds the anchor (a dark band round a light middle), fits it at a slant, reads the slots.
 // - svg: path pieces for drawing the art.
 //
@@ -13,5 +14,20 @@
 
 export { reedSolomon, RS_N, type ReedSolomon, type SymbolBits } from './rs.js';
 export { dataBits, dataDigits, digitsOf, hash01, layBits, layoutCode, layRead, numberOf, ringSlots, slotCount, SPARE_CHECK_BITS, type LayReadOptions, type RingLayout } from './layout.js';
+export {
+  BASE32,
+  bigintPayload,
+  bitsToDigits,
+  bytesPayload,
+  bytesToDigits,
+  crcBits,
+  digitsToBits,
+  digitsToBytes,
+  numberPayload,
+  textPayload,
+  type CheckBits,
+  type Payload,
+  type PayloadOptions,
+} from './payload.js';
 export { scanRing, type Pixels, type RingAnchor, type RingScan, type RingScanOptions } from './scan.js';
 export { circlePath, ellipsePath } from './svg.js';
