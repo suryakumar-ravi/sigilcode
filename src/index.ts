@@ -9,6 +9,7 @@
 // - scan: finds the anchor (a dark band round a light middle), fits it at a slant, reads the slots.
 // - design: layout + anchor + art + payload; render(design, value) gives plain shapes.
 // - svg, canvas: draw those shapes as an SVG document or onto a 2D canvas.
+// - raster: draw them as pixels with no canvas, every SVG path command included.
 //
 // It knows nothing of what a code means or how it looks beyond the anchor and
 // the bubbles: the payload (accept) and the art are yours.
@@ -55,3 +56,4 @@ export {
 export { circlePath, ellipsePath, toSvg } from './svg.js';
 export { drawCanvas, type CanvasDrawOptions, type CanvasLike } from './canvas.js';
 export { flattenPath, type Polygon } from './path.js';
+export { rasterize, type RasterOptions } from './raster.js';
