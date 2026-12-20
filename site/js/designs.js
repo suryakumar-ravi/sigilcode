@@ -49,12 +49,10 @@ export const LAYOUTS = {
   },
 };
 
-/**
- * Anchor shapes: the dark band the scanner looks for. Only the round band
- * exists today; another shape is one more entry here.
- */
+/** Anchor shapes: the dark band the scanner looks for, round or a rounded square. */
 export const ANCHORS = {
   round: { label: 'Round', anchor: { outer: 1.25, clear: 0.3 } },
+  square: { label: 'Rounded square', anchor: { shape: 'square', outer: 1.25, clear: 0.25 } },
 };
 
 const f = (v) => +v.toFixed(4);
@@ -227,6 +225,7 @@ export function drawSvg(input, opt = {}) {
 /** Example designs, named for how they look. */
 export const EXAMPLES = [
   { id: 'plain', name: 'Plain', blurb: 'Black on white with round dots: the package with no art at all.', bg: '#e9e8e3', s: { value: '123456789' } },
+  { id: 'square', name: 'Rounded square', blurb: 'Plain black on white, round a rounded-square band.', bg: '#dedcd5', s: { anchor: 'square', value: '987654321' } },
   {
     id: 'cream',
     name: 'Ink on cream',
@@ -237,9 +236,9 @@ export const EXAMPLES = [
   {
     id: 'tone',
     name: 'Tone',
-    blurb: 'Every dot the same size: dark for 1, light grey for 0. It carries a word.',
+    blurb: 'Every dot the same size, dark for 1 and light grey for 0, in a rounded-square band. It carries a word.',
     bg: '#dcdcd6',
-    s: { style: 'tone', payload: 'text', value: 'HELLO', ink: '#0e0f12', paper: '#ffffff', light: '#d8d8d8' },
+    s: { anchor: 'square', style: 'tone', payload: 'text', value: 'HELLO', ink: '#0e0f12', paper: '#ffffff', light: '#d8d8d8' },
   },
   {
     id: 'mint',

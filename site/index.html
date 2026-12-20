@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>sigilcode: scannable codes you design, in TypeScript</title>
-<meta name="description" content="sigilcode is a TypeScript library for round scannable codes you design yourself: your colours, dot shapes and decoration, Reed-Solomon error correction, SVG and canvas output, a camera scanner and a simulated phone camera that checks a design before you print it. No dependencies, MIT.">
+<meta name="description" content="sigilcode is a TypeScript library for scannable codes you design yourself, round or rounded-square: your colours, dot shapes and decoration, Reed-Solomon error correction, SVG and canvas output, a camera scanner and a simulated phone camera that checks a design before you print it. No dependencies, MIT.">
 <link rel="canonical" href="https://sigilcode.pages.dev/">
 <meta name="theme-color" content="#f3f2ee">
 <meta property="og:type" content="website">
@@ -34,7 +34,7 @@
   "url": "https://www.npmjs.com/package/sigilcode",
   "codeRepository": "https://github.com/suryakumar-ravi/sigilcode",
   "sameAs": "https://sigilcode.pages.dev/",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "keywords": "scannable code, custom code, branded code, visual code, ring code, Reed-Solomon, camera scanner, SVG"
 }
 </script>
@@ -58,7 +58,7 @@
   <section class="w hero">
     <div>
       <h1>Scannable codes you <em>design</em>.</h1>
-      <p class="lead">sigilcode is a TypeScript library for round, camera-readable codes. It turns a number or a short word into a ring of dots with Reed-Solomon error correction, draws it in your colours and shapes as SVG or on a canvas, and reads it back from a camera frame.</p>
+      <p class="lead">sigilcode is a TypeScript library for camera-readable codes with a round or rounded-square frame. It turns a number or a short word into rings of dots with Reed-Solomon error correction, draws it in your colours and shapes as SVG or on a canvas, and reads it back from a camera frame.</p>
       <div class="row"><a class="btn" href="#studio">Design a code</a><a class="btn ol" href="#examples">See examples</a></div>
       <div class="row" style="margin-top:14px"><span class="inst"><span>npm i sigilcode</span><button type="button" data-copy="npm i sigilcode">Copy</button></span></div>
     </div>
@@ -119,11 +119,11 @@
   </section>
 
   <section class="w sec">
-    <div class="sh"><h2 data-r>What it does today</h2><p data-r>Version 0.3, early. The API may change before 1.0.</p></div>
+    <div class="sh"><h2 data-r>What it does today</h2><p data-r>Version 0.4, early. The API may change before 1.0.</p></div>
     <div style="overflow-x:auto" data-r><table class="cmp">
       <thead><tr><th>Topic</th><th>Today</th></tr></thead>
       <tbody>
-        <tr><td>Shape</td><td>Round codes: a dark band with rings of dots inside it. More anchor shapes are planned, starting with a rounded square.</td></tr>
+        <tr><td>Shape</td><td>A dark band, round or a rounded square, with rings of dots inside it. The scanner reads a square's slant straight from its four sides.</td></tr>
         <tr><td>Capacity</td><td>Tens of bits: a number, a few bytes or a short word. Use it as an ID that your server looks up.</td></tr>
         <tr><td>Colours</td><td>Any colours, dark on light. The ink must be at most 55% as bright as the paper; <code>render</code> checks it.</td></tr>
         <tr><td>Reading</td><td>Only your own scanner reads these codes: ship the scanner in your app or web page.</td></tr>
@@ -191,7 +191,7 @@
       </div>
       <div class="panel" data-camera="studio" style="margin-top:16px">
         <h3>Photograph it, then scan</h3>
-        <p class="mute" style="font-size:15px">A picture from the package's simulated phone camera, read by the scanner. The ring it found is drawn in orange.</p>
+        <p class="mute" style="font-size:15px">A picture from the package's simulated phone camera, read by the scanner. Where it found the band is drawn in orange.</p>
       </div>
       <div class="panel" data-check="studio" style="margin-top:16px">
         <h3>Check how often it reads</h3>
@@ -199,7 +199,7 @@
       </div>
     </div>
     <div class="ctl">
-      <div><span class="lb" id="sg-anl">Anchor</span><div class="seg" data-k="anchor" role="group" aria-labelledby="sg-anl"></div><p class="hint">The dark band the scanner looks for. Round is the shape the package makes today.</p></div>
+      <div><span class="lb" id="sg-anl">Anchor</span><div class="seg" data-k="anchor" role="group" aria-labelledby="sg-anl"></div><p class="hint">The dark band the scanner looks for: round, or a rounded square with straight sides it reads the slant from.</p></div>
       <div class="grp"><span class="lb" id="sg-lyl">Layout</span><div class="seg" data-k="layout" role="group" aria-labelledby="sg-lyl"></div><p class="hint" id="sg-lyh"></p></div>
       <div class="grp"><span class="lb" id="sg-pyl">Carries</span><div class="seg" data-k="payload" role="group" aria-labelledby="sg-pyl"></div>
         <label class="lb" for="sg-val" style="margin-top:14px">Value</label>
@@ -227,7 +227,7 @@
     <div class="anat">
       <div class="box" data-r="scale" style="background:var(--bg)"><div id="sg-anat"></div></div>
       <div class="parts" data-r>
-        <div><i>A</i><p style="margin:0"><b>The band</b><span>The dark ring the scanner looks for first. Its inner edge is radius 1, and every other size is measured against it.</span></p></div>
+        <div><i>A</i><p style="margin:0"><b>The band</b><span>The dark band the scanner looks for first, round or a rounded square. Its inner edge is radius (or half-width) 1, and every other size is measured against it.</span></p></div>
         <div><i>B</i><p style="margin:0"><b>Rings of slots</b><span>One bit each: a big dot is 1 and a small one 0, or dark and light in the tone style. Ring slot counts share no factor, so the pattern alone shows which way is up; no orientation mark is needed.</span></p></div>
         <div><i>C</i><p style="margin:0"><b>The clear middle</b><span>Kept free of dots. The art may put a mark here, clipped to the middle.</span></p></div>
         <div><i>D</i><p style="margin:0"><b>Round the band</b><span>Paper, and room for decoration, kept past a thin line of paper so it never touches the band.</span></p></div>
@@ -270,7 +270,7 @@
     <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Can it be light on dark?</button><div class="acc-b"><div><p>Not today. The anchor is a dark band round a light middle, so the ink must be darker than the paper: at most 55% as bright. <code>render</code> throws a RangeError for colours that break this.</p></div></div></div>
     <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Can decoration break a scan?</button><div class="acc-b"><div><p>The art can't reach the parts the scanner reads: the band, the clear middle and the dots are always ink on paper, decoration is clipped to outside the band or inside the middle, and custom dots keep the dot's colour and circle. A dot shape that fills less of its circle does read less surely, so check the design.</p></div></div></div>
     <div class="acc"><button class="acc-h" type="button" aria-expanded="false">How close is the simulated camera to a real phone?</button><div class="acc-b"><div><p>It was tuned until its pictures read about as well as real phone photos do. It doesn't model depth of field, motion in one direction, colour casts or moiré, so test a printed code with a real phone before you print many.</p></div></div></div>
-    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Are other shapes coming?</button><div class="acc-b"><div><p>Yes: more anchor shapes, starting with a rounded square. Round is the only shape in the package today.</p></div></div></div>
+    <div class="acc"><button class="acc-h" type="button" aria-expanded="false">Are other shapes coming?</button><div class="acc-b"><div><p>Two anchor shapes are in the package today: round and rounded square, with any corner from sharp to well rounded. More are planned.</p></div></div></div>
   </section>
 </div>
 
@@ -368,7 +368,7 @@ console.log(scanDesign(photo, design, { quick: <span class="k">true</span> }).re
       <div><b>Site</b><a href="#examples">Examples</a><a href="#studio">Studio</a><a href="#how">How it works</a><a href="#developers">Developers</a></div>
       <div><b>Package</b><a href="https://www.npmjs.com/package/sigilcode" rel="noopener">sigilcode on npm</a><a href="https://github.com/suryakumar-ravi/sigilcode" rel="noopener">Source on GitHub</a><a href="llms.txt">llms.txt</a></div>
     </div>
-    <div class="fine"><span>Every code on this site is drawn, photographed and scanned in your browser by sigilcode 0.3.</span><span>Mockup photos from Pexels, used under the Pexels licence. <button type="button" id="sg-credb" aria-expanded="false" aria-controls="sg-cred">Photo credits</button></span></div>
+    <div class="fine"><span>Every code on this site is drawn, photographed and scanned in your browser by sigilcode 0.4.</span><span>Mockup photos from Pexels, used under the Pexels licence. <button type="button" id="sg-credb" aria-expanded="false" aria-controls="sg-cred">Photo credits</button></span></div>
     <ul class="cred" id="sg-cred" hidden></ul>
   </div>
 </footer>

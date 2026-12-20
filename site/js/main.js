@@ -328,7 +328,7 @@ function studio() {
   }
 }
 function setStudio(s) {
-  S = settings({ ...s, anchor: 'round' });
+  S = settings(s);
   if (S.light) zeroLight = S.light;
   sync();
   studio();
