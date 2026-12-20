@@ -1,0 +1,24 @@
+# Changelog
+
+## 0.2.0 (unreleased)
+
+Codes made with 0.1 encode and read exactly as before.
+
+### Added
+
+- **Erasures.** `reedSolomon(k).dec(word, maxErr, erasures)` fixes `e` errors and `f` known-bad digits whenever 2e + f ≤ n − k. `layRead` takes how sure each slot is and retries a failing word with its unsure digits as erasures, leaving at least `SPARE_CHECK_BITS` (20) bits of checks unused. When nothing reads plainly, `scanRing` tries erasures at the likeliest slants; reads that needed them say how many digits were `erased`. Turn it off with `erasures: false`.
+- **Reed-Solomon over bytes.** `reedSolomon(k, { n, symbol: 8 })` gives RS(n, k) over GF(256) for any n up to 255. Four-bit codes can be shortened with `n` too.
+- **Bigger layouts.** A layout's `symbol` (4 or 8) and `n` (digits a word) set its words; both default to 0.1's four-bit, 15-digit words. `dataBits` says how many bits a layout carries; `layoutCode` gives its code and checks that its rings hold the words exactly.
+- **Payloads.** `numberPayload`, `bigintPayload`, `bytesPayload` and `textPayload` (any alphabet, any length up to the most that fits, with `BASE32` built in) turn values into data digits and back, with an optional 4- to 32-bit CRC. Their `accept` goes straight to the scanner. `digitsToBits`, `bitsToDigits`, `bytesToDigits`, `digitsToBytes` and `crcBits` are there for formats of your own.
+- **Tone bit style.** `style: 'tone'`: same-size dots, a dark dot for 1 and a light dot or none for 0. Each style has its own threshold (`BIT_THRESHOLD`); the size style's is unchanged.
+- **Designs and art.** A `Design` is a layout, an anchor, art and a payload. `render(design, value)` gives a list of plain shapes (rect, circle, annulus, path), each with a role, that `toSvg` turns into an SVG document and `drawCanvas` draws onto a 2D canvas. `Art` sets ink, paper and light-dot colours (checked for contrast), decoration outside the band or in the clear middle (clipped there), and the dots' shape (kept to each dot's colour and circle). `plainArt` is black on white. `scanDesign` reads a design back.
+
+### Changed
+
+- `ReedSolomon` objects now say their `n`, `k` and `symbol`, and `dec` takes erasures.
+- `layBits` and `layRead` throw a `RangeError` when a layout's rings don't hold its words exactly.
+- `layRead` takes options as a fourth argument.
+
+## 0.1.0
+
+- First release: Reed-Solomon RS(15, k) over GF(16), ring layouts with interleaved words and a mask, a scanner that finds a ring code in pixels at a slant and reads it, and SVG path pieces.
