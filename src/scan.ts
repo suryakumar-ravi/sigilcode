@@ -28,12 +28,19 @@ export interface RingScanOptions {
   maxErr?: number;
   /** Camera frames: try only the likeliest few rings and slants (the next frame is the retry). */
   quick?: boolean;
+  /**
+   * When nothing reads plainly, mark the digits of slots sampled close to the
+   * threshold as erasures and try again at the likeliest slants. On unless
+   * false.
+   */
+  erasures?: boolean;
 }
 
 /** What a look at a picture found: the ring (its centre and inner radius, in pixels), and what it holds if it read. */
 export interface RingScan<T> {
   ring: { x: number; y: number; r: number } | null;
-  read: { value: T; err: number } | null;
+  /** `err` counts the digits fixed; `erased`, there only when used, the unsure digits that were decoded as erasures. */
+  read: { value: T; err: number; erased?: number } | null;
 }
 
 type Affine = [number, number, number, number];
@@ -217,20 +224,26 @@ export function scanRing<T>(
   found.sort((a, b) => b.score - a.score);
   const me = opt.maxErr == null ? 3 : opt.maxErr;
   let best: { value: T; err: number; at: Found } | null = null;
+  // Reads that needed erasures: used only when nothing reads without them.
+  const unsure: { best: { value: T; err: number; erased: number; at: Found } | null } = { best: null };
   for (const c of found.slice(0, opt.quick ? 2 : 4)) {
     const guess = slant(c, spots, opt.quick ? 2 : 4, lay, anchor);
     // The bubbles' best guesses first; a photo then tries every slant, a camera frame leaves it to the next frame.
     const tries = opt.quick ? guess : [...guess, ...TILTS.map((v) => ({ v, sc: SCALES }))];
-    for (const { v, sc } of tries) {
-      const r = readAt(at, c, v, me, sc, lay, accept);
+    for (let t = 0; t < tries.length; t++) {
+      const { v, sc } = tries[t];
+      // Erasures only at the likeliest slants, where a wrong read is least likely.
+      const r = readAt(at, c, v, me, sc, lay, accept, opt.erasures !== false && t < guess.length ? { found: c, out: unsure } : null);
       if (r && (!best || r.err < best.err)) best = { ...r, at: c };
       if (best && best.err === 0) break;
     }
     if (best && best.err === 0) break;
   }
-  const top = best?.at ?? found[0];
+  const top = best?.at ?? unsure.best?.at ?? found[0];
   const ring = top ? { x: top.x, y: top.y, r: Math.sqrt(Math.abs(top.M[0] * top.M[3] - top.M[1] * top.M[2])) } : null;
-  return { ring, read: best ? { value: best.value, err: best.err } : null };
+  if (best) return { ring, read: { value: best.value, err: best.err } };
+  const u = unsure.best;
+  return { ring, read: u ? { value: u.value, err: u.err, erased: u.erased } : null };
 }
 
 /**
@@ -390,6 +403,7 @@ function readAt<T>(
   scales: number[],
   lay: RingLayout,
   accept: (data: number[]) => T | null,
+  unsure: { found: Found; out: { best: { value: T; err: number; erased: number; at: Found } | null } } | null,
 ): { value: T; err: number } | null {
   const A = 360;
   const PH: [number, number][] = [[0, 0]];
@@ -435,10 +449,24 @@ function readAt<T>(
     });
     for (let a = 0; a < A; a++) {
       const bits: number[] = [];
+      const sure: number[] = [];
       lay.rings.forEach((gr, ri) => {
-        for (let j = 0; j < gr.n; j++) bits.push(S[ri][(a + off[ri][j]) % A] > BIG_AT ? 1 : 0);
+        for (let j = 0; j < gr.n; j++) {
+          const s = S[ri][(a + off[ri][j]) % A];
+          bits.push(s > BIG_AT ? 1 : 0);
+          sure.push(Math.abs(s - BIG_AT));
+        }
       });
-      const d = layRead(lay, bits, maxErr);
+      const d = layRead(lay, bits, maxErr, unsure ? { sure } : {});
+      if (d?.erased) {
+        // Read only by treating unsure digits as erasures: kept aside, in case nothing reads plainly.
+        const o = unsure!.out;
+        if (!o.best || d.err < o.best.err || (d.err === o.best.err && d.erased < o.best.erased)) {
+          const value = accept(d.data);
+          if (value !== null) o.best = { value, err: d.err, erased: d.erased, at: unsure!.found };
+        }
+        continue;
+      }
       if (d && (!best || d.err < best.err)) {
         const value = accept(d.data);
         if (value !== null) best = { value, err: d.err };
