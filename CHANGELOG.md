@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.3.0 (unreleased)
+## 0.3.0 (2026-12-20)
 
 Codes made with 0.1 and 0.2 encode and read exactly as before.
 
