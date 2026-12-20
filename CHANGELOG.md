@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.4.0 (unreleased)
+## 0.4.0 (2026-12-20)
 
 Codes made with 0.1 to 0.3 encode, draw and read exactly as before.
 
