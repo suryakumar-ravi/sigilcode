@@ -20,7 +20,7 @@ export interface CanvasLike {
 
 /** Where and how big `drawCanvas` draws a code. */
 export interface CanvasDrawOptions {
-  /** Pixels across; the drawing fills a square this size. */
+  /** Pixels across; the drawing fills a square this size (for a drawing with a view, that box, its longer side this size). */
   size: number;
   /** Where its top-left corner goes; 0,0 unless given. */
   x?: number;
@@ -34,11 +34,14 @@ const TAU = 2 * Math.PI;
 /** Draws a rendered code onto a canvas. */
 export function drawCanvas(ctx: CanvasLike, drawing: Drawing, opt: CanvasDrawOptions): void {
   const e = drawing.extent;
-  const k = opt.size / (2 * e);
+  const v = drawing.view;
+  const k = opt.size / (v ? Math.max(v.w, v.h) : 2 * e);
   const P = (globalThis as { Path2D?: new (d: string) => unknown }).Path2D;
   const makePath = opt.makePath ?? (P ? (d: string) => new P(d) : null);
   ctx.save();
-  ctx.translate((opt.x ?? 0) + opt.size / 2, (opt.y ?? 0) + opt.size / 2);
+  if (v) {
+    ctx.translate((opt.x ?? 0) - v.x * k, (opt.y ?? 0) - v.y * k);
+  } else ctx.translate((opt.x ?? 0) + opt.size / 2, (opt.y ?? 0) + opt.size / 2);
   ctx.scale(k, k);
   for (const s of drawing.shapes) {
     ctx.save();

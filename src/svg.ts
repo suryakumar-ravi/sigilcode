@@ -34,7 +34,11 @@ const num = (v: number): string => String(Math.round(v * 1e4) / 1e4);
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
 
-/** A drawing as an SVG document `size` px square (the drawing's own units unless given). */
+/**
+ * A drawing as an SVG document `size` px square (the drawing's own units
+ * unless given); for a drawing with a view, that box, its longer side
+ * `size` px.
+ */
 export function toSvg(drawing: Drawing, opt: { size?: number; title?: string } = {}): string {
   const e = drawing.extent;
   const clips = new Map<string, string>();
@@ -70,8 +74,10 @@ export function toSvg(drawing: Drawing, opt: { size?: number; title?: string } =
         return `<path d="${esc(s.d)}" ${fill}${clip}/>`;
     }
   });
-  const size = opt.size ?? 2 * e;
+  const v = drawing.view ?? { x: -e, y: -e, w: 2 * e, h: 2 * e };
+  const size = opt.size ?? Math.max(v.w, v.h);
+  const k = size / Math.max(v.w, v.h);
   const title = opt.title ? `<title>${esc(opt.title)}</title>` : '';
   const defsOut = defs.length ? `<defs>${defs.join('')}</defs>` : '';
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${num(-e)} ${num(-e)} ${num(2 * e)} ${num(2 * e)}" width="${num(size)}" height="${num(size)}">${title}${defsOut}${body.join('')}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${num(v.x)} ${num(v.y)} ${num(v.w)} ${num(v.h)}" width="${num(v.w * k)}" height="${num(v.h * k)}">${title}${defsOut}${body.join('')}</svg>`;
 }

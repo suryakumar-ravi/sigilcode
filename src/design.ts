@@ -86,6 +86,12 @@ export type Shape = RectShape | CircleShape | AnnulusShape | SquareShape | PathS
 export interface Drawing {
   extent: number;
   shapes: Shape[];
+  /**
+   * The box to frame in place of ±extent, for drawings that are not square
+   * or not centred (the code forms' strips). SVG, canvas and pixels show
+   * this box, its longer side the size asked for.
+   */
+  view?: { x: number; y: number; w: number; h: number };
 }
 
 /** One slot as the art sees it. */
