@@ -1,0 +1,85 @@
+// Drawing a rendered code onto a 2D canvas: a browser's, or anything with
+// the same few calls.
+
+import type { Clip, Drawing, Shape } from './design.js';
+
+/** The canvas calls the drawer uses: a CanvasRenderingContext2D has them all. */
+export interface CanvasLike {
+  fillStyle: unknown;
+  save(): void;
+  restore(): void;
+  translate(x: number, y: number): void;
+  scale(x: number, y: number): void;
+  beginPath(): void;
+  moveTo(x: number, y: number): void;
+  rect(x: number, y: number, w: number, h: number): void;
+  arc(x: number, y: number, r: number, start: number, end: number, anticlockwise?: boolean): void;
+  fill(...args: unknown[]): void;
+  clip(...args: unknown[]): void;
+}
+
+export interface CanvasDrawOptions {
+  /** Pixels across; the drawing fills a square this size. */
+  size: number;
+  /** Where its top-left corner goes; 0,0 unless given. */
+  x?: number;
+  y?: number;
+  /** Builds a path object from SVG path data, for path shapes; the global Path2D unless given. */
+  makePath?: (d: string) => unknown;
+}
+
+const TAU = 2 * Math.PI;
+
+/** Draws a rendered code onto a canvas. */
+export function drawCanvas(ctx: CanvasLike, drawing: Drawing, opt: CanvasDrawOptions): void {
+  const e = drawing.extent;
+  const k = opt.size / (2 * e);
+  const P = (globalThis as { Path2D?: new (d: string) => unknown }).Path2D;
+  const makePath = opt.makePath ?? (P ? (d: string) => new P(d) : null);
+  ctx.save();
+  ctx.translate((opt.x ?? 0) + opt.size / 2, (opt.y ?? 0) + opt.size / 2);
+  ctx.scale(k, k);
+  for (const s of drawing.shapes) {
+    ctx.save();
+    if (s.clip) clipTo(ctx, s.clip, e);
+    ctx.fillStyle = s.fill;
+    fillShape(ctx, s, makePath);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function clipTo(ctx: CanvasLike, c: Clip, e: number): void {
+  ctx.beginPath();
+  if (!c.inside) ctx.rect(-2 * e, -2 * e, 4 * e, 4 * e);
+  ctx.moveTo((c.x ?? 0) + c.r, c.y ?? 0);
+  ctx.arc(c.x ?? 0, c.y ?? 0, c.r, 0, TAU);
+  ctx.clip('evenodd');
+}
+
+function fillShape(ctx: CanvasLike, s: Shape, makePath: ((d: string) => unknown) | null): void {
+  switch (s.kind) {
+    case 'rect':
+      ctx.beginPath();
+      ctx.rect(s.x, s.y, s.w, s.h);
+      ctx.fill();
+      return;
+    case 'circle':
+      ctx.beginPath();
+      ctx.arc(s.x, s.y, s.r, 0, TAU);
+      ctx.fill();
+      return;
+    case 'annulus':
+      ctx.beginPath();
+      ctx.moveTo(s.r1, 0);
+      ctx.arc(0, 0, s.r1, 0, TAU);
+      ctx.moveTo(s.r0, 0);
+      ctx.arc(0, 0, s.r0, 0, TAU);
+      ctx.fill('evenodd');
+      return;
+    case 'path':
+      if (!makePath) throw new Error('drawing a path shape needs Path2D or a makePath option');
+      ctx.fill(makePath(s.d));
+      return;
+  }
+}
