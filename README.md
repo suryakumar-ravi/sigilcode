@@ -1,13 +1,22 @@
 # sigilcode
 
-**Scannable codes you design.** sigilcode is the engine under a round, camera-readable code: error correction, a layout of bits, payloads, rendering and a scanner that finds the code in a photo and reads it. You decide how the code looks and what it carries.
+**Scannable codes you design.** sigilcode is the engine under a camera-readable code with a round or rounded-square frame: error correction, a layout of bits, payloads, rendering and a scanner that finds the code in a photo and reads it. You decide how the code looks and what it carries.
 
 - Plain TypeScript, no dependencies. It runs in browsers, Node, React Native and workers.
 - Reads codes seen at a slant, blurred, unevenly lit or on a dark background, and is tested against real phone cameras.
 - Fixes damaged reads with Reed-Solomon over four-bit digits or bytes. Slots the scanner isn't sure of are treated as erasures, which lets a word fix more damage.
 - Checks a design before you print it: `check` photographs it with a simulated phone camera under tilt, blur, glare, dim light and more, and reports how often it reads.
 
-> **Status: 0.3, early.** Only round codes are supported so far: a dark ring with dots inside it. The API may change before 1.0. Codes made with 0.1 still encode and read exactly as before.
+> **Status: 0.4, early.** A code is a dark band, round or a rounded square, with dots inside it. The API may change before 1.0. Codes made with 0.1 to 0.3 still encode and read exactly as before.
+
+### Use it when
+
+- You want a code that people scan with a phone camera, and you want it to look like part of your own design: your colours, your logo in the middle, your dot shapes, a round or square frame.
+- The code carries a short ID (tens of bits, a few bytes or a short word) that your app or server looks up.
+- You scan it in your own app or web page: the scanner is plain TypeScript and runs in browsers, Node, React Native and workers.
+- You want to know before printing how well a design reads: `check` photographs it under tilt, blur, glare and dim light and reports the read rate.
+
+It saves you writing error correction, a bit layout, rendering, a slant-tolerant scanner and a camera test bench yourself: `npm i sigilcode`.
 
 ## How a code is made
 
@@ -21,7 +30,7 @@ pixels ─► find the ring ─► correct the slant ─► sample the slots ─
 | **Layout** | Rings of slots (radius and count). Give each ring a slot count that shares no factor with the others: then the pattern alone shows which way is up, and no orientation mark is needed. |
 | **Error correction** | Digits of 4 bits (`symbol: 4`, the default) or 8 bits (`symbol: 8`), `n` digits a word, `k` of them data, and how many words. Fewer data digits means more damage can be fixed. |
 | **Bit style** | `size`: a big dot is 1 and a small dot 0. `tone`: every dot is the same size; a dark dot is 1, and a light dot or no dot is 0. |
-| **Anchor** | The dark band round the light middle that the scanner looks for. Its inner edge is radius 1, and every other size is measured against it. |
+| **Anchor** | The dark band round the light middle that the scanner looks for: round or a rounded square. Its inner edge is radius (or half-width) 1, and every other size is measured against it. |
 | **Payload** | What the digits mean: a number, a bigint, bytes or text, with an optional CRC check. |
 | **Art** | Ink and paper colours, decoration outside the band or in the clear middle (a face, a logo), and the dots' shape. |
 
@@ -61,7 +70,7 @@ const scan = scanDesign(pixels, design, { quick: true });
 if (scan.read) console.log(scan.read.value, 'fixed', scan.read.err, 'digits');
 ```
 
-`scan.ring` tells you where a code was seen even when it didn't read, so a scanner screen can show that it has found something.
+`scan.ring` tells you where a code was seen (its centre, and its inner radius or half-width in pixels) even when it didn't read, so a scanner screen can show that it has found something.
 
 ## Layouts
 
@@ -100,6 +109,48 @@ const small: RingLayout = {
 // The 48-bit layout above with same-size dots: dark for 1, nothing for 0.
 const toned: RingLayout = { ...layout, style: 'tone' };
 ```
+
+## Anchors
+
+The anchor is the dark band the scanner finds first. Pick its shape to suit the design; the layout, the payload and the art work the same with either.
+
+| Anchor | Fields |
+|---|---|
+| Round (`RingAnchor`) | `{ outer, clear }`: the band's outer radius and the clear middle's radius, in units of its inner radius. `shape: 'circle'` may be given, or left out. |
+| Rounded square (`SquareAnchor`) | `{ shape: 'square', outer, clear, corner }`: the band's outer half-width and the clear middle's half-width, in units of its inner half-width, and the inner edge's corner radius as a share of that half-width, from 0 (sharp) to 0.6; 0.3 unless given. |
+
+```ts
+const round: Design<number> = { ...design, anchor: { outer: 1.25, clear: 0.3 } };
+const square: Design<number> = { ...design, anchor: { shape: 'square', outer: 1.25, clear: 0.25, corner: 0.3 } };
+```
+
+A square band is as wide at its corners as along its sides: the outer edge's corner radius is `corner + outer - 1`. The clear middle is a smaller rounded square of the same shape (`squareOutlines(anchor)` gives all three outlines), so keep `clear` small enough that its corners stay inside the innermost ring of dots: `squareReach(outline)` says how far a rounded square reaches from the centre. The slots sit on the same rings as in a round code; the square's corners hold none.
+
+How to pick:
+
+- **Round** reads a little better in strong glare, and its rings follow the band.
+- **Rounded square** fits square layouts such as cards, labels and app icons, and the scanner reads its slant straight from the four sides, so it holds up well to blur. Any corner from sharp (`corner: 0`) to 0.6 reads.
+
+The two never read as each other. A square code's bits carry a second, fixed mask, and the scanner for a square design only accepts a band with four straight sides. As with any short code, give the payload a check (`check: 8` or more), so that a code from another design is caught rather than read as yours.
+
+The quick start's design with a square anchor (`{ shape: 'square', outer: 1.25, clear: 0.25 }`) checks like this:
+
+```
+99 shots in a 400 px frame, quick scan, 6.8 ms each; 0 wrong reads.
+          mild  everyday  hard  harsh  settings
+baseline  3/3
+tilt      3/3   3/3       3/3   3/3    14° 26° 34° 43°
+blur      3/3   3/3       3/3   2/3    1.5px 2.2px 3.2px 4.2px
+size      3/3   3/3       3/3   3/3    50% 38% 27% 19%
+light     3/3   3/3       3/3   3/3    ±30% ±50% ±70% ±90%
+contrast  3/3   3/3       3/3   1/3    60% 45% 30% 20%
+noise     3/3   3/3       3/3   3/3    12 24 40 60
+glare     3/3   3/3       1/3   0/3    40% 60% 80% 95%
+dim       3/3   3/3       3/3   3/3    40% 60% 75% 90%
+Reads well: 100% at mild and everyday levels, 92% overall; hurt most by glare (58% read).
+```
+
+For a square design, `check`'s `size` is the band's width from side to side, so a square turned in the frame reaches further than its size.
 
 ## Payloads
 
@@ -144,7 +195,7 @@ The scanner judges each slot by how much of a small patch round its centre is da
 
 ## Art
 
-`render(design, value)` returns a `Drawing`: shapes in units of the band's inner radius, centred on 0,0. Each shape is a `rect`, `circle`, `annulus` or SVG `path`, with a fill, a `role` (`paper`, `band`, `clear`, `dot` or `decoration`) and sometimes a `clip` circle. Dots carry their slot and bit. `toSvg(drawing)` makes an SVG document; `drawCanvas(ctx, drawing, { size })` draws onto a 2D canvas (path shapes need `Path2D` or a `makePath` option). Your own renderer can draw the same list.
+`render(design, value)` returns a `Drawing`: shapes in units of the band's inner radius (or half-width), centred on 0,0. Each shape is a `rect`, `circle`, `annulus`, `square` (a rounded square, with a rounded-square `hole` for a square band) or SVG `path`, with a fill, a `role` (`paper`, `band`, `clear`, `dot` or `decoration`) and sometimes a `clip`: a circle, or a rounded square when it has a `corner`. `squarePath(cx, cy, h, c)` gives a rounded square as SVG path data. Dots carry their slot and bit. `toSvg(drawing)` makes an SVG document; `drawCanvas(ctx, drawing, { size })` draws onto a 2D canvas (path shapes need `Path2D` or a `makePath` option). Your own renderer can draw the same list.
 
 ```ts
 import { drawCanvas, render, toSvg, type Art } from 'sigilcode';
@@ -170,7 +221,7 @@ The art can't spoil a read: the band, the clear middle and the dots are always i
 
 ## Reading
 
-`scanDesign(pixels, design, options)` is `scanRing(pixels, layout, anchor, payload.accept, options)`:
+`scanDesign(pixels, design, options)` is `scanRing(pixels, layout, anchor, payload.accept, options)`, for either anchor:
 
 | Option | Meaning |
 |---|---|
@@ -280,11 +331,11 @@ The camera is a model. It was tuned until its pictures read about as well as rea
 - **Capacity is small:** tens of bits, a few bytes or a short word. Use it for an ID that your server looks up. The 128-slot layout above carries 48 bits; more slots need more rings or smaller dots, and every dot must still be a few pixels across in the picture.
 - **Dark on light only.** The anchor is a dark band round a light middle, so ink must be darker than the paper.
 - **Scanning runs in plain JavaScript.** A camera frame with `quick: true` takes tens of milliseconds. A full search of a photo that holds no readable code can take a few hundred.
-- **Round codes only,** for now.
+- **Two anchor shapes:** round and rounded square. The dots sit on rings inside either.
 
 ## Roadmap
 
-- More anchor shapes, starting with a rounded square.
+- More anchor shapes.
 - A web playground for designing codes.
 
 ## License
