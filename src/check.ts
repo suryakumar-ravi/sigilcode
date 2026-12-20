@@ -236,3 +236,54 @@ export function check<T>(design: Design<T>, opt: CheckOptions<T> = {}): CheckRep
     ranked: ranked.map(({ fault, rate }) => ({ fault, rate })),
   };
 }
+
+/** A fault's settings in words a designer reads: degrees, pixels, shares. */
+const SETTING: Record<Fault, (v: number) => string> = {
+  tilt: (v) => `${Math.round((v * 180) / Math.PI)}°`,
+  blur: (v) => `${+v.toFixed(1)}px`,
+  size: (v) => `${Math.round(v * 100)}%`,
+  light: (v) => `±${Math.round(v * 100)}%`,
+  contrast: (v) => `${Math.round(v * 100)}%`,
+  noise: (v) => `${+v.toFixed(1)}`,
+  glare: (v) => `${Math.round(v * 100)}%`,
+  dim: (v) => `${Math.round(v * 100)}%`,
+};
+
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+
+/** The one-line verdict: how well it reads at everyday levels, and what hurts it most. */
+function verdict(r: CheckReport, named: boolean): string {
+  // With the default levels, the first two are mild and everyday; otherwise the mildest only.
+  const easy = [r.base, ...r.rows.filter((row) => row.level <= (named ? 1 : 0))];
+  const n = easy.reduce((s, row) => s + row.shots, 0);
+  const everyday = easy.reduce((s, row) => s + row.reads, 0) / n;
+  const head = r.wrong ? `Misread ${r.wrong} time${r.wrong > 1 ? 's' : ''}: never print this design` : everyday >= 0.95 ? 'Reads well' : everyday >= 0.75 ? 'Reads, but not every time' : 'Reads poorly';
+  const worst = r.worst ? `hurt most by ${r.worst.fault} (${pct(r.worst.rate)} read)` : 'every shot read';
+  return `${head}: ${pct(everyday)} at ${named ? 'mild and everyday levels' : 'the baseline and the mildest levels'}, ${pct(r.rate)} overall; ${worst}.`;
+}
+
+/**
+ * A check's report as a short text table (reads per fault and level, with
+ * each level's setting) and a one-line verdict. A "!" marks a cell with a
+ * wrong read.
+ */
+export function formatCheck(r: CheckReport): string {
+  const cell = (row: CheckRow) => `${row.reads}/${row.shots}${row.wrong ? '!' : ''}`;
+  const faults = r.ranked.map((x) => x.fault).sort((a, b) => FAULTS.indexOf(a) - FAULTS.indexOf(b));
+  const levels = Math.max(0, ...r.rows.map((row) => row.level + 1));
+  const named = levels === LEVEL_NAMES.length;
+  const names = Array.from({ length: levels }, (_, i) => (named ? LEVEL_NAMES[i] : `level ${i + 1}`));
+  const table: string[][] = [['', ...names, 'settings'], ['baseline', cell(r.base), ...names.slice(1).map(() => ''), '']];
+  for (const fault of faults) {
+    const mine = r.rows.filter((row) => row.fault === fault);
+    const cells = names.map((_, i) => {
+      const row = mine.find((m) => m.level === i);
+      return row ? cell(row) : '';
+    });
+    table.push([fault, ...cells, mine.map((m) => SETTING[fault](m.value)).join(' ')]);
+  }
+  const widths = table[0].map((_, c) => Math.max(...table.map((line) => line[c].length)));
+  const lines = table.map((line) => line.map((v, c) => (c === line.length - 1 ? v : v.padEnd(widths[c]))).join('  ').trimEnd());
+  const scan = `${r.quick ? 'quick' : 'full'} scan, ${r.ms.toFixed(1)} ms each`;
+  return [`${r.shots} shots in a ${r.frame} px frame, ${scan}; ${r.wrong} wrong reads.`, ...lines, verdict(r, named)].join('\n');
+}
