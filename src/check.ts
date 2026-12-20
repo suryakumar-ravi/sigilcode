@@ -8,6 +8,7 @@ import { render, scanDesign, type Design } from './design.js';
 import { dataBits, layoutCode } from './layout.js';
 import { bitsToDigits, crcBits, type CheckBits } from './payload.js';
 import { rasterize } from './raster.js';
+import type { Pixels } from './scan.js';
 
 /** What can go wrong with a picture, each swept from mild to harsh. */
 export type Fault = 'tilt' | 'blur' | 'size' | 'light' | 'contrast' | 'noise' | 'glare' | 'dim';
@@ -159,36 +160,66 @@ export function check<T>(design: Design<T>, opt: CheckOptions<T> = {}): CheckRep
   const digits = (v: T) => (design.payload ? design.payload.encode(v) : (v as unknown as number[]));
   const frame = Math.round(opt.frame ?? 400);
   const quick = opt.quick ?? true;
-  const shots = Math.max(1, Math.round(opt.shots ?? 3));
-  const faults = opt.faults ?? [...FAULTS];
   const drawings = values.map((v) => render(design, v));
   const extent = drawings[0].extent;
-  // The band's width across the frame (a ring's diameter, a square's side to side), as the picture's share of it.
-  const framed = (band: number) => (band * extent) / design.anchor.outer;
-  const baseline: Shot = { ...EVERYDAY, size: framed(opt.size ?? BASE_SIZE), ...opt.baseline };
-  // Enough source pixels for the largest the picture gets in the frame.
-  const pictures = drawings.map((d) => rasterize(d, { size: Math.round(1.5 * frame) }));
   const want = values.map(digits);
+  return measure(
+    {
+      bits: design.payload ? design.payload.bits : dataBits(design.layout),
+      count: values.length,
+      // The band's width across the frame (a ring's diameter, a square's side to side), as the picture's share of it.
+      framed: (band) => (band * extent) / design.anchor.outer,
+      // Enough source pixels for the largest the picture gets in the frame.
+      pictures: drawings.map((d) => rasterize(d, { size: Math.round(1.5 * frame) })),
+      scan: (img, which) => {
+        const s = scanDesign(img, design, { quick });
+        if (!s.read) return null;
+        return { right: same(digits(s.read.value), want[which]), err: s.read.err, erased: !!s.read.erased };
+      },
+    },
+    { ...opt, frame },
+    quick,
+    rnd,
+  );
+}
+
+/** What `measure` photographs and how it reads a shot of picture `which`. */
+interface Subject {
+  bits: number;
+  count: number;
+  /** A size (the code's width across the frame) as the picture's share of the frame. */
+  framed: (size: number) => number;
+  pictures: Pixels[];
+  scan: (img: Pixels, which: number) => { right: boolean; err: number; erased: boolean } | null;
+}
+
+/** Shoots the pictures under every fault at every level on top of the baseline, and counts. */
+function measure(sub: Subject, opt: Omit<CheckOptions<unknown>, 'values' | 'samples' | 'quick'> & { frame: number }, quick: boolean, rnd: () => number): CheckReport {
+  const frame = opt.frame;
+  const shots = Math.max(1, Math.round(opt.shots ?? 3));
+  const faults = opt.faults ?? [...FAULTS];
+  const { framed, pictures } = sub;
+  const baseline: Shot = { ...EVERYDAY, size: framed(opt.size ?? BASE_SIZE), ...opt.baseline };
 
   const run = (fault: Fault | 'none', level: number, value: number, set: (s: Shot) => void): CheckRow => {
     const row: CheckRow = { fault, level, value, shots: 0, reads: 0, wrong: 0, erased: 0, err: 0, ms: 0 };
     for (let i = 0; i < shots; i++) {
-      const which = Math.floor(rnd() * values.length);
+      const which = Math.floor(rnd() * sub.count);
       const shot: Shot = { ...baseline, spin: rnd() * 2 * Math.PI, turn: rnd() * 2 * Math.PI };
       set(shot);
       const img = shoot(pictures[which], shot, { size: frame, seed: Math.floor(rnd() * 0x7fffffff) + 1 });
       const t = now();
-      const s = scanDesign(img, design, { quick });
+      const s = sub.scan(img, which);
       row.ms += now() - t;
       row.shots++;
-      if (!s.read) continue;
-      if (!same(digits(s.read.value), want[which])) {
+      if (!s) continue;
+      if (!s.right) {
         row.wrong++;
         continue;
       }
       row.reads++;
-      row.err += s.read.err;
-      if (s.read.erased) row.erased++;
+      row.err += s.err;
+      if (s.erased) row.erased++;
     }
     row.err = row.reads ? row.err / row.reads : 0;
     row.ms /= row.shots;
@@ -225,7 +256,7 @@ export function check<T>(design: Design<T>, opt: CheckOptions<T> = {}): CheckRep
     .sort((a, b) => a.rate - b.rate || b.soon - a.soon || b.err - a.err);
   const worst = ranked.length && ranked[0].rate < 1 ? { fault: ranked[0].fault, rate: ranked[0].rate } : null;
   return {
-    bits: design.payload ? design.payload.bits : dataBits(design.layout),
+    bits: sub.bits,
     frame,
     quick,
     baseline,
