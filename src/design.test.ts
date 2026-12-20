@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
-import { circlePath, drawCanvas, numberPayload, render, scanDesign, textPayload, toSvg, BASE32, type Art, type CanvasLike, type Design, type Shape } from './index.js';
+import { circlePath, drawCanvas, numberPayload, rasterize, render, scanDesign, textPayload, toSvg, BASE32, type Art, type CanvasLike, type Design, type Shape } from './index.js';
 import { BAND, BYTES, ONE_WORD, TONE_BYTES } from './testkit/layouts.js';
-import { rasterize } from './testkit/raster.js';
 
 const star = (cx: number, cy: number, r: number): string => {
   const pts: string[] = [];
