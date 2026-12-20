@@ -9,6 +9,7 @@
 - Plain TypeScript, no dependencies. It runs in browsers, Node, React Native and workers.
 - Reads codes seen at a slant, blurred, unevenly lit or on a dark background, and is tested against real phone cameras.
 - Fixes damaged reads with Reed-Solomon over four-bit digits or bytes. Slots the scanner isn't sure of are treated as erasures, which lets a word fix more damage.
+- Nineteen [code forms](#code-forms) besides: a sunburst, ripples, a halftone, a hexagon, a shield, an arch, a matrix, a honeycomb, a prism, a spiral, strips beside a logo and more.
 - Checks a design before you print it: `check` photographs it with a simulated phone camera under tilt, blur, glare, dim light and more, and reports how often it reads.
 
 > **Status: 1.0, stable.** A code is a dark band, round or a rounded square, with dots inside it. Codes made with any earlier version still encode, draw and read exactly as before, and [Stability](#stability) says what every 1.x keeps the same.
@@ -333,13 +334,61 @@ console.log(scanDesign(photo, design, { quick: true }).read);
 
 The camera is a model. It was tuned until its pictures read about as well as real phone photos do. It doesn't model depth of field, motion in one direction, colour casts or moiré, so test a printed code with a real phone before you print many.
 
+## Code forms
+
+Besides round and square bands, sigilcode draws and reads **code forms**: codes with an outline of their own and a fixed list of cells. Every form holds a whole number from 0 to 2^40 − 1 with an 8-bit CRC, in one Reed-Solomon word over bytes with 4 to 11 repair bytes.
+
+| Form | Patterns | What it looks like |
+|---|---|---|
+| `sunburst` | `rays`, `beads`, `petals` | Rays round the logo in four lengths; the top ray is always full length |
+| `ripple` | `wave`, `zigzag` | Four wavy rings; each stretch bends out or in, and gaps mark the top |
+| `halftone` | `dots`, `squares`, `diamonds` | A round halftone: every cell has a mark, big or small |
+| `hex`, `shield`, `pill` | `orbit`, `facet`, `dot` | Three tracks of cells round a hexagon, a crest or a capsule |
+| `arch` | `orbit`, `facet`, `dot` | Four half rings on a baseline |
+| `diamond` | `diamonds`, `dots` | A lattice turned on its point, with solid corners |
+| `matrix` | `bars`, `dots`, `squares` | A square grid with an L in one corner |
+| `honey` | `hexes`, `dots` | Hexagon cells round a hexagon, with a three-cell finder |
+| `prism` | `triangles`, `dots` | A triangle of triangles from a solid tip |
+| `contour` | `dashes`, `dots` | Stacked dashed lines with a bar down the left |
+| `ticks` | `lines`, `beads` | Ticks of three lengths round a logo tile, framed by corner marks |
+| `spiral` | `line`, `dots` | One square spiral, read from the inside out |
+| `chevron` | `zigzag`, `dots` | Zigzag rows from a solid square |
+| `wave`, `skyline`, `flow`, `morse` | see `FORM_PATTERNS` | Strips beside the logo: a sound wave, towers and their reflection, flowing lines, Morse rows |
+
+A form and pattern give a **key**, the cells and mask a code is read with. For `hex`, `shield`, `arch`, `pill`, `sunburst` and `ripple` the pattern is part of the key, because their cells differ; for the others the pattern only changes the drawing, and every pattern of a form reads with the same key.
+
+```ts
+import { checkForm, drawForm, encodeForm, EVERYDAY, formatCheck, formKey, rasterize, scanForm, shoot, toSvg, type Shape } from 'sigilcode';
+
+const key = formKey('honey'); // its first pattern, 'hexes'
+const cells = encodeForm(key, 123456789);
+// A filled disc where the form keeps its middle clear: put your logo on top of it.
+const logo = (at: { x: number; y: number; scale: number }): Shape[] => [
+  { kind: 'circle', x: at.x, y: at.y, r: 16 * at.scale, fill: '#0e1726', role: 'decoration' },
+];
+const svg = toSvg(drawForm(key, cells, { ink: '#0e1726', paper: '#c9f0ff', frame: true, logo }), { size: 300 });
+
+// Read it from a photo (here, the simulated camera's):
+const picture = rasterize(drawForm(key, cells, { ink: '#0e1726', paper: '#c9f0ff', margin: 0.12, logo }), { size: 600 });
+const scan = scanForm(shoot(picture, { ...EVERYDAY, size: 0.7 }), key);
+scan.read?.value; // 123456789
+
+console.log(formatCheck(checkForm(key, { shots: 2, draw: { logo } })));
+```
+
+- `drawForm` returns a `Drawing`, so `toSvg`, `drawCanvas` and `rasterize` draw it. A drawing can have a `view`, the box it is framed in: strips are twice as wide as they are tall. `margin` adds paper round the form.
+- Zeros: dot patterns leave a 0 out by default. `bits: 'size'` draws it small, and `zero: 'light'` draws it full size in a light colour (`mixLight` picks one from the ink and paper).
+- `scanForm` finds the form turned any way, slanted, small or large in the frame, and returns the value, the bytes it fixed and where the form's corners landed. A filled logo in the clear middle helps it find the code, so it expects one; pass `logo: false` for a code with an empty middle. Expect 30 to 100 ms a scan.
+- `checkForm` photographs a form under the same faults as `check`, and `formatCheck` prints its report. With a logo, most forms read 75% to 90% of the 66 shots that `shots: 2` takes (round codes read about 94%); `morse` reads about 60%.
+- `encodeForm` and `readForm` turn a number into cell values (0 or 1, and 0 to 3 for the two-bit cells of `sunburst`, `ticks`, `wave` and `skyline`) and back. `formLayout` gives a key's view, cells and word.
+
 ## Limits
 
 - **Only your own scanner reads these codes.** Ship the scanner in your app or web page.
 - **Capacity is small:** tens of bits, a few bytes or a short word. Use it for an ID that your server looks up. The 128-slot layout above carries 48 bits; more slots need more rings or smaller dots, and every dot must still be a few pixels across in the picture.
 - **Dark on light only.** The anchor is a dark band round a light middle, so ink must be darker than the paper.
 - **Scanning runs in plain JavaScript.** A camera frame with `quick: true` takes tens of milliseconds. A full search of a photo that holds no readable code can take a few hundred.
-- **Two anchor shapes:** round and rounded square. The dots sit on rings inside either.
+- **Two anchor shapes:** round and rounded square. The dots sit on rings inside either. [Code forms](#code-forms) have outlines of their own but always hold 40 bits.
 
 ## API at a glance
 
@@ -352,6 +401,7 @@ The camera is a model. It was tuned until its pictures read about as well as rea
 | Error correction | `reedSolomon`, `ReedSolomon`, `RS_N`, `SymbolBits` |
 | Reading | `scanRing`, `RingScan`, `RingScanOptions`, `Pixels` |
 | Drawing | `toSvg`, `circlePath`, `ellipsePath`, `squarePath`, `drawCanvas`, `CanvasLike`, `CanvasDrawOptions`, `rasterize`, `RasterOptions`, `flattenPath`, `Polygon` |
+| Code forms | `FORM_PATTERNS`, `FORM_KEYS`, `FORM_MAX`, `formKey`, `isFormKey`, `formLayout`, `encodeForm`, `readForm`, `drawForm`, `mixLight`, `scanForm`, `checkForm`, `FormName`, `FormKey`, `FormLayout`, `FormCell`, `CellRead`, `FormDrawOptions`, `FormScan`, `FormScanOptions`, `FormCheckOptions` |
 | Camera and checks | `shoot`, `Shot`, `ShootOptions`, `EVERYDAY`, `STILL`, `seeded`, `check`, `formatCheck`, `CheckOptions`, `CheckReport`, `CheckRow`, `Fault`, `FAULTS`, `FAULT_LEVELS`, `LEVEL_NAMES`, `BASE_SIZE` |
 
 Every export has a doc comment, so your editor shows what each one does.
@@ -360,7 +410,7 @@ Every export has a doc comment, so your editor shows what each one does.
 
 From 1.0, sigilcode follows semantic versioning, and the code itself is the strictest part of it:
 
-- **A code made with any 1.x reads with every later 1.x.** The bits a layout and payload give a value, where the band, the clear middle and the slots are drawn, and how a scan reads a code are pinned by tests. Codes made with 0.1 to 0.4 keep encoding, drawing and reading the same way too. A later version may read more of the shots an earlier one missed, but never reads a code as a different value.
+- **A code made with any 1.x reads with every later 1.x.** That holds for code forms from 1.1: every key's cells and mask are pinned. The bits a layout and payload give a value, where the band, the clear middle and the slots are drawn, and how a scan reads a code are pinned by tests. Codes made with 0.1 to 0.4 keep encoding, drawing and reading the same way too. A later version may read more of the shots an earlier one missed, but never reads a code as a different value.
 - **The API follows semver.** Names, options and the shapes of results change only in a new major version. New options, shapes and anchors can come in minor versions.
 - **May change in a minor version:** `check`'s camera model and its default levels, as they are tuned against real phones, so a report's numbers can shift; scan times; and how SVG text is formatted (what it draws stays the same).
 - **Misuse fails loudly.** A malformed picture, a size below one pixel, an anchor that can't be drawn, or data digits that don't fit the layout throw a `RangeError` that says what is wrong. A well-formed picture never throws, whatever is in it: it just doesn't read.
