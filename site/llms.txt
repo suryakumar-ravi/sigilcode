@@ -1,6 +1,6 @@
 # sigilcode
 
-> A TypeScript library for scannable codes you design yourself: your colours, dot shapes and decoration around a dark band, round or a rounded square, that the scanner finds. It encodes a number or short text with Reed-Solomon error correction, draws the code as SVG or on a canvas, reads it back from camera pixels, and checks a design with a simulated phone camera before you print it. No runtime dependencies; runs in browsers, Node, React Native and workers. MIT licensed. Version 1.0, stable: codes made with any 1.x read with every later 1.x, and the API follows semver.
+> A TypeScript library for scannable codes you design yourself: your colours, dot shapes and decoration around a dark band, round or a rounded square, that the scanner finds. It encodes a number or short text with Reed-Solomon error correction, draws the code as SVG or on a canvas, reads it back from camera pixels, and checks a design with a simulated phone camera before you print it. No runtime dependencies; runs in browsers, Node, React Native and workers. MIT licensed. Version 1.1, stable: codes made with any 1.x read with every later 1.x, and the API follows semver.
 
 Install: `npm i sigilcode` (ES modules, Node 18 or later, types included).
 
@@ -10,7 +10,7 @@ Install: `npm i sigilcode` (ES modules, Node 18 or later, types included).
 - Your own app or web page does the scanning (the scanner ships in the package). Any camera app will not read these codes.
 - The code carries a short ID that your server looks up: tens of bits, such as a whole number up to 40 bits or a word of up to 7 letters on the 48-bit layout.
 
-Not a fit when the code must hold a whole web address or long text, must be light on dark, or must be read without an app of yours. Two anchor shapes exist today, round and rounded square; more are planned.
+Not a fit when the code must hold a whole web address or long text, must be light on dark, or must be read without an app of yours. Two anchor shapes, round and rounded square, take any design; from 1.1 there are also 19 code forms with outlines of their own (see Code forms).
 
 ## Main API
 
@@ -20,6 +20,8 @@ Not a fit when the code must hold a whole web address or long text, must be ligh
 - `check(design, options)` and `formatCheck(report)`: photograph a design with a simulated phone camera under tilt, blur, size, uneven light, contrast, grain, glare and dim light at four levels each, scan every shot, and report how often it reads.
 - `rasterize(drawing, { size })` and `shoot(pixels, shot, { size, seed })`: a drawing as pixels with no canvas, and the simulated camera's photo of them.
 - Payloads: `numberPayload`, `bigintPayload`, `bytesPayload`, `textPayload(layout, alphabet)`, each with an optional CRC (`{ check: 8 }`). Lower level: `reedSolomon`, `layBits`, `layRead`, `scanRing`.
+
+- Code forms (1.1): `formKey(form, pattern?)`, `encodeForm(key, value)`, `drawForm(key, cells, options)`, `scanForm(pixels, key)`, `checkForm(key, options)`, `readForm`, `formLayout`, `FORM_PATTERNS`, `FORM_KEYS`.
 
 ## A design
 
@@ -84,12 +86,29 @@ console.log(formatCheck(report));
 if (report.wrong) throw new Error('this design misreads');
 ```
 
+## Code forms
+
+From 1.1, besides round and square bands, sigilcode draws and reads 19 code forms, each with an outline of its own and a fixed list of cells: sunburst, ripple, halftone, hex, shield, pill, arch, diamond, matrix, honey (honeycomb), prism, contour, ticks (tick frame), spiral, chevron, and the strips wave, skyline, flow and morse. Each holds a whole number from 0 to 2^40 − 1 with an 8-bit CRC, in one Reed-Solomon word over bytes. A form and pattern give a key, the cells and mask a code is read with; `FORM_PATTERNS` lists each form's patterns, the first being the default.
+
+```js
+import { drawForm, encodeForm, formKey, scanForm, toSvg } from 'sigilcode';
+
+const key = formKey('honey'); // its first pattern, 'hexes'
+const svg = toSvg(drawForm(key, encodeForm(key, 123456789), { ink: '#0e1726', paper: '#c9f0ff', frame: true }), { size: 300 });
+
+// pixels: { width, height, data } RGBA. Pass { logo: false } for a code drawn with nothing in its middle.
+const scan = scanForm(pixels, key);
+if (scan.read) console.log(scan.read.value);
+```
+
+Options for `drawForm`: `pattern`, `ink`, `paper`, `accent`, `tile`, `bits` ('tone' or 'size'), `zero` ('out' or 'light'), `light`, `frame`, `margin`, and `logo(at)`, which returns shapes for the form's clear middle.
+
 ## Links
 
 - npm package and full README: https://www.npmjs.com/package/sigilcode
 - Source code: https://github.com/suryakumar-ravi/sigilcode
 - Site: https://sigilcode.pages.dev/
 - Examples: https://sigilcode.pages.dev/#examples
-- Studio (design, photograph, scan and check a code in the browser): https://sigilcode.pages.dev/#studio
+- Studio (design any of the 21 forms, photograph, scan and check it in the browser): https://sigilcode.pages.dev/#studio
 - How scanning works: https://sigilcode.pages.dev/#how
 - Developers: https://sigilcode.pages.dev/#developers
