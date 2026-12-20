@@ -1,6 +1,6 @@
 # sigilcode
 
-> A TypeScript library for scannable codes you design yourself: your colours, dot shapes and decoration around a dark band, round or a rounded square, that the scanner finds. It encodes a number or short text with Reed-Solomon error correction, draws the code as SVG or on a canvas, reads it back from camera pixels, and checks a design with a simulated phone camera before you print it. No runtime dependencies; runs in browsers, Node, React Native and workers. MIT licensed. Version 0.4 (early; the API may change before 1.0).
+> A TypeScript library for scannable codes you design yourself: your colours, dot shapes and decoration around a dark band, round or a rounded square, that the scanner finds. It encodes a number or short text with Reed-Solomon error correction, draws the code as SVG or on a canvas, reads it back from camera pixels, and checks a design with a simulated phone camera before you print it. No runtime dependencies; runs in browsers, Node, React Native and workers. MIT licensed. Version 1.0, stable: codes made with any 1.x read with every later 1.x, and the API follows semver.
 
 Install: `npm i sigilcode` (ES modules, Node 18 or later, types included).
 
