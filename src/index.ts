@@ -80,3 +80,4 @@ export {
   type FormName,
 } from './forms.js';
 export { drawForm, mixLight, type FormDrawOptions } from './form-draw.js';
+export { scanForm, type FormScan, type FormScanOptions } from './form-scan.js';
