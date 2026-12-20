@@ -6,7 +6,7 @@
 // the slant from where the bubbles sit, then samples every slot at each turn
 // and hands the bits to the layout's Reed-Solomon words.
 
-import { layRead, type RingLayout } from './layout.js';
+import { BIT_THRESHOLD, layRead, type RingLayout } from './layout.js';
 
 /** RGBA pixels, row by row (an ImageData, or the same shape). */
 export interface Pixels {
@@ -392,8 +392,6 @@ function slant(c: Found, spots: number[], k: number, lay: RingLayout, anchor: Ri
 /** The big-bubble radius the sampling patch was tuned for; a layout's patch is scaled from it. */
 const PATCH_BIG = 0.066;
 
-/** Share of a slot's patch that must be dark for a 1 (a big bubble). */
-const BIG_AT = 0.42;
 
 function readAt<T>(
   at: (x: number, y: number) => number,
@@ -409,6 +407,8 @@ function readAt<T>(
   const PH: [number, number][] = [[0, 0]];
   // The patch a bubble is sampled over, sized to the layout's big bubble.
   const pk = lay.big / PATCH_BIG;
+  // Share of a slot's patch that must be dark for a 1.
+  const cut = BIT_THRESHOLD[lay.style ?? 'size'];
   for (const [q, m] of [[0.022 * pk, 6], [0.044 * pk, 10], [0.064 * pk, 12]]) {
     for (let k = 0; k < m; k++) PH.push([q * Math.cos((2 * Math.PI * k) / m), q * Math.sin((2 * Math.PI * k) / m)]);
   }
@@ -453,8 +453,8 @@ function readAt<T>(
       lay.rings.forEach((gr, ri) => {
         for (let j = 0; j < gr.n; j++) {
           const s = S[ri][(a + off[ri][j]) % A];
-          bits.push(s > BIG_AT ? 1 : 0);
-          sure.push(Math.abs(s - BIG_AT));
+          bits.push(s > cut ? 1 : 0);
+          sure.push(Math.abs(s - cut));
         }
       });
       const d = layRead(lay, bits, maxErr, unsure ? { sure } : {});

@@ -5,6 +5,21 @@
 import { reedSolomon, RS_N, type ReedSolomon, type SymbolBits } from './rs.js';
 
 /**
+ * How a slot shows its bit. `size`: a big bubble is 1 and a small one 0.
+ * `tone`: every dot is the big size; a dark dot is 1, and a light dot or
+ * none at all is 0.
+ */
+export type BitStyle = 'size' | 'tone';
+
+/**
+ * The share of a slot's sampled patch that must be dark for a 1, by style.
+ * Blur shrinks a dark dot's dark area, so a tone dot counts as dark from a
+ * quarter of its patch: in tests that read better than an even split, and
+ * better than a cut set afresh from each read's own samples.
+ */
+export const BIT_THRESHOLD: Readonly<Record<BitStyle, number>> = { size: 0.42, tone: 0.25 };
+
+/**
  * A ring code: rings of slots, the two bubble sizes, and the Reed-Solomon
  * words they hold. Distances are in units of the anchor's inner edge (1).
  * Each digit takes `symbol` slots in a row (four unless given), ring by ring.
@@ -13,10 +28,12 @@ import { reedSolomon, RS_N, type ReedSolomon, type SymbolBits } from './rs.js';
  */
 export interface RingLayout {
   rings: readonly { r: number; n: number }[];
-  /** A 1-bit's bubble radius. */
+  /** A 1-bit's bubble radius (every dot's, in the tone style). */
   big: number;
-  /** A 0-bit's bubble radius. */
+  /** A 0-bit's bubble radius in the size style. */
   small: number;
+  /** How slots show their bits: `size` unless given. */
+  style?: BitStyle;
   words: number;
   /** Data digits in each word. */
   k: number;
