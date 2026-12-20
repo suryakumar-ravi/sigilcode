@@ -27,6 +27,7 @@
     "react-native"
   ],
   "license": "MIT",
+  "homepage": "https://sigilcode.pages.dev",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/suryakumar-ravi/sigilcode.git"
