@@ -26,7 +26,7 @@ export interface Shot {
   noise: number;
   /** A bright soft spot over part of the code: 1 = white at its heart. */
   glare: number;
-  /** Too little light: 1 = a fifth of the exposure, with the grain that brings. */
+  /** Too little light: 1 = a fifth of the exposure, with the grain and the shake (a longer exposure) that bring. */
   dim: number;
 }
 
@@ -124,7 +124,10 @@ export function shoot(img: Pixels, shot: Partial<Shot>, opt: ShootOptions = {}):
       out[at + 1] = g0 / 4;
       out[at + 2] = b0 / 4;
     }
-  if (t.blur > 0) blur(out, N, t.blur);
+  const dim = Math.min(1, Math.max(0, t.dim));
+  // Shake from a longer exposure adds to the blur.
+  const sigma = Math.hypot(t.blur, 1.5 * dim);
+  if (sigma > 0) blur(out, N, sigma);
   const rnd = seeded(opt.seed ?? 1);
   // The glare's heart: somewhere over the code, between its middle and its edge.
   const ga = rnd() * 2 * Math.PI;
@@ -132,8 +135,8 @@ export function shoot(img: Pixels, shot: Partial<Shot>, opt: ShootOptions = {}):
   const gx = N / 2 + gd * Math.cos(ga);
   const gy = N / 2 + gd * Math.sin(ga);
   const gs = 0.16 * t.size * N;
-  const exposure = 1 - 0.8 * Math.min(1, Math.max(0, t.dim));
-  const grain = t.noise + 14 * t.dim;
+  const exposure = 1 - 0.8 * dim;
+  const grain = t.noise + 30 * dim;
   const word = words((opt.seed ?? 1) ^ 0x9e3779b9);
   const data = new Uint8ClampedArray(N * N * 4);
   for (let y = 0; y < N; y++)
