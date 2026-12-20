@@ -1,6 +1,6 @@
 {
   "name": "sigilcode",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Scannable codes you design: round or rounded-square codes in your own colours, with your logo in the middle and dots of your own shape. Reed-Solomon error correction, payloads, SVG/canvas/pixel rendering, a camera-tested scanner, and a simulated phone camera that checks a design before you print it. Plain TypeScript, no dependencies.",
   "keywords": [
     "barcode",

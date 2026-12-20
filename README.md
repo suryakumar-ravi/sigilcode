@@ -12,7 +12,7 @@
 - Nineteen [code forms](#code-forms) besides: a sunburst, ripples, a halftone, a hexagon, a shield, an arch, a matrix, a honeycomb, a prism, a spiral, strips beside a logo and more.
 - Checks a design before you print it: `check` photographs it with a simulated phone camera under tilt, blur, glare, dim light and more, and reports how often it reads.
 
-> **Status: 1.0, stable.** A code is a dark band, round or a rounded square, with dots inside it. Codes made with any earlier version still encode, draw and read exactly as before, and [Stability](#stability) says what every 1.x keeps the same.
+> **Status: 1.1, stable.** A code is a dark band, round or a rounded square, with dots inside it, or one of the [code forms](#code-forms). Codes made with any earlier version still encode, draw and read exactly as before, and [Stability](#stability) says what every 1.x keeps the same.
 
 ### Rust encoder
 

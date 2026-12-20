@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0 (2026-12-20)
+
+Codes made with 1.0 and before encode, draw and read exactly as before.
+
+### Added
+
+- **Code forms.** Nineteen codes with outlines of their own, each holding a number from 0 to 2^40 − 1 with an 8-bit CRC in one Reed-Solomon word over bytes: a sunburst, ripples, a halftone, a hexagon, a shield and a capsule with three tracks of cells, an arch of four half rings, a diamond lattice, a matrix, a honeycomb, a prism, stacked dashes, a tick frame, a spiral, chevrons, and four strips beside a logo (a sound wave, a skyline, flowing lines and Morse rows). Most have two or three patterns. `FORM_PATTERNS` lists them, `formKey` names the cells a form and pattern read with, and `formLayout` gives a key's view, cells and word. Every key's cells and mask are pinned by tests.
+- **Encoding and reading cells.** `encodeForm` turns a number into cell values, one or two bits a cell (two-bit cells Gray-coded so a misread length flips one bit), and `readForm` reads them back, fixing bad bytes and trying unsure cells as erasures.
+- **Drawing forms.** `drawForm` draws a form as a `Drawing` for `toSvg`, `drawCanvas` and `rasterize`: ink, paper and accent colours, the form's own outline as a backing, paper round it, a logo in its clear middle, and zeros left out, drawn small or drawn light (`mixLight`). Lines and outlined shapes are drawn as filled outlines.
+- **Scanning forms.** `scanForm` finds a form in a photo, turned any way, slanted, small or large, and reads it, using its filled logo to find it unless told `logo: false`.
+- **Checking forms.** `checkForm` photographs a form under every fault at every level, as `check` does a design, and `formatCheck` prints the report.
+- **Drawings with a view.** A `Drawing` can have a `view`, the box SVG, canvas and pixels frame in place of ±extent, its longer side the size asked for.
+
 ## 1.0.0 (2026-12-20)
 
 The first stable version. Codes made with 0.1 to 0.4 encode, draw and read exactly as before, and the README's Stability section says what every 1.x keeps the same.
