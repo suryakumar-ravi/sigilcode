@@ -1,0 +1,95 @@
+# sigilcode
+
+> A TypeScript library for round scannable codes you design yourself: your colours, dot shapes and decoration around a dark ring the scanner finds. It encodes a number or short text with Reed-Solomon error correction, draws the code as SVG or on a canvas, reads it back from camera pixels, and checks a design with a simulated phone camera before you print it. No runtime dependencies; runs in browsers, Node, React Native and workers. MIT licensed. Version 0.3 (early; the API may change before 1.0).
+
+Install: `npm i sigilcode` (ES modules, Node 18 or later, types included).
+
+## Use it when
+
+- You want a scannable code that looks like part of your own design or brand: any dark-on-light colours, round, square or custom dots, a mark in the middle, decoration round the outside.
+- Your own app or web page does the scanning (the scanner ships in the package). Any camera app will not read these codes.
+- The code carries a short ID that your server looks up: tens of bits, such as a whole number up to 40 bits or a word of up to 7 letters on the 48-bit layout.
+
+Not a fit when the code must hold a whole web address or long text, must be light on dark, or must be read without an app of yours. Only round codes exist today; more anchor shapes (starting with a rounded square) are planned.
+
+## Main API
+
+- `render(design, value)`: the code as plain shapes (paper, band, clear middle, dots, decoration).
+- `toSvg(drawing, { size, title })`: an SVG document string. `drawCanvas(ctx, drawing, { size })` draws onto a 2D canvas.
+- `scanDesign(pixels, design, { quick })`: finds and reads a code in RGBA pixels (an ImageData or the same shape). Returns `{ ring, read }`; `read` is `{ value, err, erased? }` or null.
+- `check(design, options)` and `formatCheck(report)`: photograph a design with a simulated phone camera under tilt, blur, size, uneven light, contrast, grain, glare and dim light at four levels each, scan every shot, and report how often it reads.
+- `rasterize(drawing, { size })` and `shoot(pixels, shot, { size, seed })`: a drawing as pixels with no canvas, and the simulated camera's photo of them.
+- Payloads: `numberPayload`, `bigintPayload`, `bytesPayload`, `textPayload(layout, alphabet)`, each with an optional CRC (`{ check: 8 }`). Lower level: `reedSolomon`, `layBits`, `layRead`, `scanRing`.
+
+## A design
+
+```js
+import { hash01, numberPayload } from 'sigilcode';
+
+// 128 slots on four rings, one RS(16,6) word of bytes: 48 data bits.
+const layout = {
+  rings: [
+    { r: 0.4, n: 23 },
+    { r: 0.54, n: 29 },
+    { r: 0.68, n: 35 },
+    { r: 0.82, n: 41 },
+  ],
+  big: 0.045,
+  small: 0.02,
+  words: 1,
+  symbol: 8,
+  n: 16,
+  k: 6,
+  mask: Array.from({ length: 128 }, (_, i) => (hash01(3100 + i) < 0.5 ? 1 : 0)),
+};
+
+export const design = {
+  layout,
+  anchor: { outer: 1.25, clear: 0.3 },
+  payload: numberPayload(layout, { check: 8 }), // 40 bits of value, 8 of CRC
+  art: { ink: '#1b1f3a', paper: '#fdf6e3' },
+};
+```
+
+Art options: `paper`, `ink` (hex colours; ink at most 55% as bright as the paper), `light` (tone style 0 dots), `margin`, and hooks `outside(ctx)`, `middle(ctx)` and `dot(spec, ctx)` that return shapes. Decoration is clipped so it can't reach the band or the dots. Set `layout.style = 'tone'` for same-size dots (dark 1, light or missing 0).
+
+## Draw
+
+```js
+import { render, toSvg } from 'sigilcode';
+import { design } from './design.js';
+
+const svg = toSvg(render(design, 123456789), { size: 320, title: 'Code 123456789' });
+```
+
+## Read
+
+```js
+import { scanDesign } from 'sigilcode';
+import { design } from './design.js';
+
+// pixels: { width, height, data } RGBA, e.g. canvas ctx.getImageData(0, 0, w, h)
+const scan = scanDesign(pixels, design, { quick: true });
+if (scan.read) console.log(scan.read.value, 'fixed', scan.read.err, 'digits');
+```
+
+## Check before printing
+
+```js
+import { check, formatCheck } from 'sigilcode';
+import { design } from './design.js';
+
+const report = check(design); // 99 shots through a simulated phone camera, a few seconds in Node
+console.log(formatCheck(report));
+if (report.wrong) throw new Error('this design misreads');
+```
+
+## Links
+
+- npm package and full README: https://www.npmjs.com/package/sigilcode
+- Source code: https://github.com/suryakumar-ravi/sigilcode
+- Site: https://sigilcode.pages.dev/
+- Examples: https://sigilcode.pages.dev/#examples
+- Studio (design, photograph, scan and check a code in the browser): https://sigilcode.pages.dev/#studio
+- How scanning works: https://sigilcode.pages.dev/#how
+- Developers: https://sigilcode.pages.dev/#developers
