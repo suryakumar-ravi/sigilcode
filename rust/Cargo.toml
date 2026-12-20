@@ -1,0 +1,10 @@
+[package]
+name = "sigilcode-rs"
+version = "0.1.0"
+edition = "2024"
+description = "Encode Sigilcode byte payloads into interleaved slot bits"
+license = "MIT"
+publish = false
+
+[lib]
+name = "sigilcode"
