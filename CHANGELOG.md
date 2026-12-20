@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.3.0 (unreleased)
+
+Codes made with 0.1 and 0.2 encode and read exactly as before.
+
+### Added
+
+- **Checking a design.** `check(design, options)` renders a design for sample values (random ones its payload accepts, or `values` you give), photographs each picture with a simulated phone camera, and scans the shots. It tries eight faults (`tilt`, `blur`, `size`, `light`, `contrast`, `noise`, `glare` and `dim`) at four levels each (mild, everyday, hard and harsh) on top of an everyday shot. The report is plain JSON: reads, wrong reads, erasure reads, digits fixed and scan time per fault and level; an overall read rate; and the fault that hurts most. The default run is 99 shots and takes a few seconds in Node. `FAULTS`, `FAULT_LEVELS`, `LEVEL_NAMES` and `BASE_SIZE` give its defaults.
+- **`formatCheck(report)`.** A short text table of reads per fault and level, each level's setting in plain units, and a one-line verdict.
+- **A simulated phone camera.** `shoot(pixels, shot, { size, seed })` takes a picture of pixels with perspective tilt, spin, scale in the frame, blur, uneven light, washed-out contrast, grain, a glare spot and dim light. The same seed gives the same picture. `EVERYDAY` is an everyday phone shot and `STILL` a shot with no faults. `seeded(seed)` is the random number generator it uses.
+- **Pixels without a canvas.** `rasterize(drawing, { size, turn })` draws a rendered design as RGBA pixels. It handles every shape and clip `render` makes, and any path, with smooth edges.
+- **`flattenPath(d, tolerance)`.** Turns SVG path data (every command, absolute and relative, arcs included) into polygons.
+
 ## 0.2.0 (2026-12-20)
 
 Codes made with 0.1 encode and read exactly as before.
