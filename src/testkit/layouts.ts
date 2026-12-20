@@ -39,3 +39,9 @@ export const BYTES: RingLayout = {
   symbol: 8,
   mask: maskOf(128, 3100),
 };
+
+/** BYTES with tone bits: dark dot 1, light dot or none 0. */
+export const TONE_BYTES: RingLayout = { ...BYTES, style: 'tone', mask: maskOf(128, 3300) };
+
+/** ONE_WORD with tone bits. */
+export const TONE_ONE_WORD: RingLayout = { ...ONE_WORD, style: 'tone' };

@@ -152,3 +152,7 @@ function boxBlur(g: Float32Array, S: number, r: number): void {
 /** Big bubbles for 1s and small ones for 0s, all in ink. */
 export const sizeDots = (lay: RingLayout, bits: number[], ink = 20): DrawnDot[] =>
   bits.map((b) => ({ r: b ? lay.big : lay.small, grey: ink }));
+
+/** Same-size dots: ink for 1s, and for 0s a light dot of grey `light` (or none when it's the page's grey). */
+export const toneDots = (lay: RingLayout, bits: number[], light = 245, ink = 20): DrawnDot[] =>
+  bits.map((b) => ({ r: lay.big, grey: b ? ink : light }));
