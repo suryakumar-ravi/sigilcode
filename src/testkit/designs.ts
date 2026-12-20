@@ -4,7 +4,7 @@
 import type { Art, Design } from '../design.js';
 import type { RingLayout } from '../layout.js';
 import { numberPayload } from '../payload.js';
-import { BAND, BYTES, maskOf, ONE_WORD } from './layouts.js';
+import { BAND, BYTES, maskOf, ONE_WORD, SQUARE } from './layouts.js';
 
 const star = (cx: number, cy: number, r: number): string =>
   Array.from({ length: 10 }, (_, i) => {
@@ -38,3 +38,8 @@ export const DULL_INK: Design<number> = { ...PLAIN, art: DULL };
 export const BUSY_ART: Design<number> = { ...PLAIN, art: BUSY };
 /** All three flaws at once. */
 export const POOR: Design<number> = { ...TINY, art: { ...BUSY, ...DULL } };
+
+/** The same designs round a rounded-square band. */
+export const PLAIN_SQUARE: Design<number> = { ...PLAIN, anchor: SQUARE };
+export const PLAIN_WORD_SQUARE: Design<number> = { ...PLAIN_WORD, anchor: SQUARE };
+export const POOR_SQUARE: Design<number> = { ...POOR, anchor: SQUARE };
