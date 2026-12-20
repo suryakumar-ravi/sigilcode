@@ -19,7 +19,8 @@ export const LEVEL_NAMES = ['mild', 'everyday', 'hard', 'harsh'] as const;
 
 /**
  * Each fault's levels, mildest first: tilt in radians off square, blur in
- * frame pixels, size as the band's width across the frame, light as how much
+ * frame pixels, size as the band's width across the frame (a square's from
+ * side to side, so turned it reaches further), light as how much
  * brighter one side is, contrast left of the print's, noise in grey levels,
  * glare as how near white its spot gets, dim as how much exposure is lost.
  */
@@ -159,7 +160,7 @@ export function check<T>(design: Design<T>, opt: CheckOptions<T> = {}): CheckRep
   const faults = opt.faults ?? [...FAULTS];
   const drawings = values.map((v) => render(design, v));
   const extent = drawings[0].extent;
-  // The band's width across the frame, as the picture's share of it.
+  // The band's width across the frame (a ring's diameter, a square's side to side), as the picture's share of it.
   const framed = (band: number) => (band * extent) / design.anchor.outer;
   const baseline: Shot = { ...EVERYDAY, size: framed(opt.size ?? BASE_SIZE), ...opt.baseline };
   // Enough source pixels for the largest the picture gets in the frame.
